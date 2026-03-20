@@ -7,6 +7,7 @@ class Node:
         self.type = spec["type"]
         self.layer = layer
         self.layer_idx = layer_idx
+        self.status = "ACTIVE"
         if layer == "CLOUD":
             if symmetric_level == 0 or spec["cores"] // symmetric_level < 1:
                 self.cores = 1

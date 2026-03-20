@@ -65,11 +65,16 @@ class StrictECC:
         self.nodes.append(node)
         self.nodes_layers_mapping[layer].append(node.id)
 
+    def get_node_id(self, layer, n_id):
+        node_id = self.nodes_layers_mapping[layer][int(n_id)]
+        return node_id
+
     def add_link(self, src_node, dest_node):
         self.network_links.append((src_node, dest_node))
 
     def get_num_nodes(self):
-        return len(self.nodes)
+        active_nodes = [node for node in self.nodes if node.status == "ACTIVE"]
+        return len(active_nodes)
 
     def get_node_ids_by_layer(self, layer):
         return self.nodes_layers_mapping[layer]

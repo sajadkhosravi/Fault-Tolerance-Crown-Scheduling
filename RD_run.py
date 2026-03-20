@@ -54,7 +54,8 @@ if __name__ == "__main__":
 
     timestamp = int(time.time())
 
-    method_types = ["STATIC_DYNAMIC", "SYMMETRIC"]
+    # method_types = ["STATIC_DYNAMIC", "SYMMETRIC"]
+    method_types = ["STATIC_DYNAMIC"]
 
     for method_type in method_types:
         config = configs[sys_arch][env][method_type]
@@ -66,7 +67,7 @@ if __name__ == "__main__":
         for run_config in config.run_configs:
             for idx in ids:
                 run_config_copy = copy.deepcopy(run_config)
-                for step in range(len(run_config_copy["steps"])):
+                for step in range(0,1):
                     for tg_idx in range(len(run_config_copy["steps"][step]["task_graph"])):
                         run_config_copy["steps"][step]["task_graph"][tg_idx]["path"] = \
                             run_config_copy["steps"][step]["task_graph"][tg_idx][
@@ -90,8 +91,8 @@ if __name__ == "__main__":
                 else:
                     preset_deadline = 0.0
                 symmetric_level = 1
-                if "SYMMETRIC" in run_config_copy["method_type"]:
-                    symmetric_level = run_config_copy["level"]
+                # if "SYMMETRIC" in run_config_copy["method_type"]:
+                #     symmetric_level = run_config_copy["level"]
                 runner = Runner(CONFIG, run_config_copy["env"], run_config_copy["deadline"],
                                 run_config["deadline_type"],
                                 symmetric_level=symmetric_level)

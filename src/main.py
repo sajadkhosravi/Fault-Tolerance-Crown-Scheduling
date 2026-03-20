@@ -103,13 +103,13 @@ def run(run_conf):
         opt_info = optimizer.optimize()
 
         if "SYMMETRIC" in run_conf["id"]:
-            opt_result = optimizer.get_symmetrical_results(opt_info["status"], opt_info["opt_time"], run_conf["level"])
-            optimizer.print_results(opt_result, run_conf["output_dir"] + "STEP" + str(step) + "/")
+            opt_result2 = optimizer.get_symmetrical_results(opt_info["status"], opt_info["opt_time"], run_conf["level"])
+            optimizer.print_results(opt_result2, run_conf["output_dir"] + "STEP" + str(step) + "/")
         else:
-            opt_result = optimizer.get_results(opt_info["status"], opt_info["opt_time"])
-            optimizer.print_results(opt_result, run_conf["output_dir"] + "STEP" + str(step) + "/")
+            opt_result2 = optimizer.get_results(opt_info["status"], opt_info["opt_time"])
+            optimizer.print_results(opt_result2, run_conf["output_dir"] + "STEP" + str(step) + "/")
 
-        if opt_info["status"] == OPT_STATUS.INFEASIBLE:
-            opt_result = previous_round_result
+        # if opt_info["status"] == OPT_STATUS.INFEASIBLE:
+        #     opt_result = previous_round_result
 
         print("Optimizer: " + run_conf["env"] + "_" + run_conf["method"]  + " Status: " + opt_info["status"].value)

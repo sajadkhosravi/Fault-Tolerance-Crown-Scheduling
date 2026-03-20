@@ -80,14 +80,20 @@ class Runner:
         }
         deadlines = []
         for step in range(len(steps)):
-            for app_idx in range(len(steps[step]["task_graph"])):
-                for j in range(steps[step]["task_graph"][app_idx]["instances"]):
-                    tg = igraph.load(steps[step]["task_graph"][app_idx]["path"])
-                    self.task_graph.add_tasks(tg)
+            if "task_graph" in steps[step]:
+                for app_idx in range(len(steps[step]["task_graph"])):
+                    for j in range(steps[step]["task_graph"][app_idx]["instances"]):
+                        tg = igraph.load(steps[step]["task_graph"][app_idx]["path"])
+                        self.task_graph.add_tasks(tg)
 
+            #TODO: Check and update the system architecture if needed (e.g., failed nodes/links)
+            failed_nodes = []
             if "sys_arch" in steps[step]:
-                self.ecc.add_multiple_nodes(steps[step]["sys_arch"]["nodes"], symmetric_level=self.symmetrical_level)
-                self.ecc.add_multiple_links(steps[step]["sys_arch"]["links"])
+                sys_arch_nodes = steps[step]["sys_arch"]["nodes"]
+                for node_layer in sys_arch_nodes.keys():
+                    for node in sys_arch_nodes[node_layer]:
+                        node_id = self.ecc.get_node_id(node_layer, int(node["id"]))
+                        failed_nodes.append(node_id)
 
             optimizer = self.optimizers[method][self.env](self.task_graph, self.ecc, self.opt_timeout)
             deadline = optimizer.set_deadline(
@@ -101,7 +107,7 @@ class Runner:
 
             logging.info(f'{deadline=}')
             previous_round_result = copy.deepcopy(opt_result)
-            optimizer.initialize_variables(opt_result)
+            optimizer.initialize_variables(opt_result, failed_nodes)
             opt_info = optimizer.optimize()
 
             result_path = run_conf["output_dir"]

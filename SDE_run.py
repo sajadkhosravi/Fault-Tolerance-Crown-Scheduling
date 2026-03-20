@@ -1,5 +1,5 @@
 from data.configs.optimizer_config import CONFIG
-from data.test_cases.SDE.same_arch.STRICT.test_case_static_dynamic_medium import config as same_arch_strict_static_dynamic_medium
+from data.test_cases.SDE.same_arch.STRICT.test_case_static_dynamic_large import config as same_arch_strict_static_dynamic_medium
 from data.test_cases.SDE.same_arch.STRICT.test_case_symmetric_medium import config as same_arch_strict_symmetric_medium
 from data.test_cases.SDE.same_arch.RELAXED.test_case_static_dynamic_medium import config as same_arch_relaxed_static_dynamic_medium
 from data.test_cases.SDE.same_arch.RELAXED.test_case_symmetric_medium import config as same_arch_relaxed_symmetric_medium
@@ -50,7 +50,8 @@ if __name__ == "__main__":
 
     timestamp = int(time.time())
 
-    method_types = ["STATIC_DYNAMIC", "SYMMETRIC"]
+    # method_types = ["STATIC_DYNAMIC", "SYMMETRIC"]
+    method_types = ["STATIC_DYNAMIC"]
 
 
     for method_type in method_types:
@@ -76,8 +77,8 @@ if __name__ == "__main__":
             else:
                 preset_deadline = 0.0
             symmetric_level = 1
-            if "SYMMETRIC" in run_config["method_type"]:
-                symmetric_level = run_config["level"]
+            # if "SYMMETRIC" in run_config["method_type"]:
+            #     symmetric_level = run_config["level"]
             runner = Runner(CONFIG, run_config["env"], run_config["deadline"], run_config["deadline_type"], symmetric_level=symmetric_level)
             runner.initialize_sys_arch(run_config["sys_arch"])
             deadlines = runner.run(run_config, preset_deadline=preset_deadline)
