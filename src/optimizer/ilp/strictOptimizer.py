@@ -17,7 +17,7 @@ class StrictOptimizer(Optimizer):
         logging.getLogger('gurobipy').setLevel(logging.CRITICAL)
         # =================================================
 
-    def initialize_variables(self, last_round_results, failed_nodes=[]):
+    def initialize_variables(self, last_round_results, failed_nodes=[], preserve_mapping_level=None):
         num_nodes = self.ecc.get_num_nodes()
         self.set_U = range(0, num_nodes)
         self.sets_I = [range(1, node.num_core_groups + 1) for node in self.ecc.nodes]
@@ -51,31 +51,46 @@ class StrictOptimizer(Optimizer):
             self.z_vars[node_id].setAttr(grb.GRB.Attr.LB, 0.0)
             self.z_vars[node_id].setAttr(grb.GRB.Attr.UB, 0.0)
 
-        # TODO: This part will not apply for the baseline model
-        # Set extracted values from previous step for variables
-        # for x_val_df_row in x_val_df.iterrows():
-        #     row = x_val_df_row[1]
-        #     if int(row["solution_value"]) == 1:
-        #         # Enable ILP to modify only DVFS levels.
-        #         self.opt_model.addConstr(
-        #             grb.quicksum(self.x_vars[int(row["node"]), int(row["group"]), int(row["task"]), k]
-        #                          for k in self.sets_K[int(row["node"])]) == 1,
-        #             name="constraint_premapped_task_{0}_on_{1}".format(int(row["task"]), int(row["node"]))
-        #         )
 
-        # for y_val_df_row in y_val_df.iterrows():
-        #     row = y_val_df_row[1]
-        #     if int(row["solution_value"]) == 1:
-        #         self.y_vars[int(row["link_source"]), int(row["link_target"]), int(row["edge_source"]), int(
-        #             row["edge_target"])].setAttr(grb.GRB.Attr.LB, 1.0)
-        #         self.y_vars[int(row["link_source"]), int(row["link_target"]), int(row["edge_source"]), int(
-        #             row["edge_target"])].setAttr(grb.GRB.Attr.UB, 1.0)
+        if preserve_mapping_level is not None:
+            for x_val_df_row in x_val_df.iterrows():
+                row = x_val_df_row[1]
+                if int(row["solution_value"]) == 1:
+                    # Enable ILP to modify only DVFS levels.
+                    if int(row["node"]) in failed_nodes:
+                        continue
 
-        # for node_idx in range(len(z_val_df)):
-        #     if int(z_val_df.loc[node_idx]["solution_value"]) == 1:
-        #         self.z_vars[node_idx].setAttr(grb.GRB.Attr.LB, 1.0)
-        #         self.z_vars[node_idx].setAttr(grb.GRB.Attr.UB, 1.0)
+                    if preserve_mapping_level == "NODE":
+                        self.opt_model.addConstr(
+                            grb.quicksum(self.x_vars[int(row["node"]), i, int(row["task"]), k]
+                                        for i in self.sets_I[int(row["node"])] for k in self.sets_K[int(row["node"])]) == 1,
+                            name="constraint_premapped_task_{0}_on_{1}".format(int(row["task"]), int(row["node"]))
+                        )
+                    elif preserve_mapping_level == "CORE":
+                        self.opt_model.addConstr(
+                            grb.quicksum(self.x_vars[int(row["node"]), int(row["group"]), int(row["task"]), k]
+                                        for k in self.sets_K[int(row["node"])]) == 1,
+                            name="constraint_premapped_task_{0}_on_{1}".format(int(row["task"]), int(row["node"]))
+                        )
 
+            for y_val_df_row in y_val_df.iterrows():
+                row = y_val_df_row[1]
+                if int(row["solution_value"]) == 1:
+                    if int(row["link_source"]) in failed_nodes or int(row["link_target"]) in failed_nodes:
+                        continue
+
+                    self.y_vars[int(row["link_source"]), int(row["link_target"]), int(row["edge_source"]), int(
+                        row["edge_target"])].setAttr(grb.GRB.Attr.LB, 1.0)
+                    self.y_vars[int(row["link_source"]), int(row["link_target"]), int(row["edge_source"]), int(
+                        row["edge_target"])].setAttr(grb.GRB.Attr.UB, 1.0)
+
+            for node_idx in range(len(z_val_df)):
+                if int(z_val_df.loc[node_idx]["solution_value"]) == 1:
+                    if node_idx in failed_nodes:
+                        continue
+                    self.z_vars[node_idx].setAttr(grb.GRB.Attr.LB, 1.0)
+                    self.z_vars[node_idx].setAttr(grb.GRB.Attr.UB, 1.0)
+        
         self.opt_model.update()
 
     def optimize(self):

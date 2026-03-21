@@ -69,6 +69,7 @@ class Runner:
         steps = run_conf["steps"]
         method = run_conf["method"]
         method_type = run_conf["method_type"]
+        preserve_mapping_level = run_conf["preserve_mapping_level"]
 
         logging.info(f'Running {run_conf["id"]} by {self.env}_{method}_{method_type}...')
 
@@ -86,7 +87,6 @@ class Runner:
                         tg = igraph.load(steps[step]["task_graph"][app_idx]["path"])
                         self.task_graph.add_tasks(tg)
 
-            #TODO: Check and update the system architecture if needed (e.g., failed nodes/links)
             failed_nodes = []
             if "sys_arch" in steps[step]:
                 sys_arch_nodes = steps[step]["sys_arch"]["nodes"]
@@ -107,7 +107,7 @@ class Runner:
 
             logging.info(f'{deadline=}')
             previous_round_result = copy.deepcopy(opt_result)
-            optimizer.initialize_variables(opt_result, failed_nodes)
+            optimizer.initialize_variables(opt_result, failed_nodes, preserve_mapping_level)
             opt_info = optimizer.optimize()
 
             result_path = run_conf["output_dir"]
