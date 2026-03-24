@@ -69,7 +69,7 @@ class Runner:
         steps = run_conf["steps"]
         method = run_conf["method"]
         method_type = run_conf["method_type"]
-        preserve_mapping_level = run_conf["preserve_mapping_level"]
+        preserve_mapping_level = run_conf["preserve_mapping_level"] if "preserve_mapping_level" in run_conf else "NONE"
 
         logging.info(f'Running {run_conf["id"]} by {self.env}_{method}_{method_type}...')
 
