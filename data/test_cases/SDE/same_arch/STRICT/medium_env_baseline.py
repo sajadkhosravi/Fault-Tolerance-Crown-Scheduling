@@ -58,7 +58,7 @@ class Config:
                             },
                             {
                                 "path": self.data_path + "hautalatg_1_SDE_4_cameras.graphml",
-                                "instances": 4,
+                                "instances": 8,
                             },
                         ]
                     },
