@@ -98,3 +98,11 @@ class TaskGraph:
                 connected_tasks.append(r)
 
         return connected_tasks
+    
+    def get_edges(self):
+        edges_list = []
+        for r, s in self.edges:
+            e = self.edges[(r,s)]
+            edges_list.append((e.src, e.dest, e.weight))
+
+        return edges_list

@@ -2,13 +2,9 @@ from data.configs.optimizer_config import CONFIG
 from data.test_cases.SDE.same_arch.STRICT.small_env_baseline import config as strict_small_env_baseline
 from data.test_cases.SDE.same_arch.STRICT.medium_env_baseline import config as strict_medium_env_baseline
 from data.test_cases.SDE.same_arch.STRICT.large_env_baseline import config as strict_large_env_baseline
-from data.test_cases.SDE.same_arch.STRICT.test_case_symmetric_medium import config as same_arch_strict_symmetric_medium
-from data.test_cases.SDE.same_arch.RELAXED.test_case_static_dynamic_medium import config as same_arch_relaxed_static_dynamic_medium
-from data.test_cases.SDE.same_arch.RELAXED.test_case_symmetric_medium import config as same_arch_relaxed_symmetric_medium
-from data.test_cases.SDE.add_edge.STRICT.test_case_static_dynamic_medium import config as add_edge_strict_static_dynamic_medium
-from data.test_cases.SDE.add_edge.STRICT.test_case_symmetric_medium import config as add_edge_strict_symmetric_medium
-from data.test_cases.SDE.add_edge.RELAXED.test_case_static_dynamic_medium import config as add_edge_relaxed_static_dynamic_medium
-from data.test_cases.SDE.add_edge.RELAXED.test_case_symmetric_medium import config as add_edge_relaxed_symmetric_medium
+from data.test_cases.SDE.same_arch.RELAXED.small_env_baseline import config as relaxed_small_env_baseline
+from data.test_cases.SDE.same_arch.RELAXED.medium_env_baseline import config as relaxed_medium_env_baseline
+from data.test_cases.SDE.same_arch.RELAXED.large_env_baseline import config as relaxed_large_env_baseline
 
 import time
 import sys
@@ -32,8 +28,9 @@ if __name__ == "__main__":
             "SMALL": strict_small_env_baseline,
         },
         "RELAXED": {
-            "STATIC_DYNAMIC": same_arch_relaxed_static_dynamic_medium,
-            "SYMMETRIC": same_arch_relaxed_symmetric_medium
+            "LARGE": relaxed_large_env_baseline,
+            "MEDIUM": relaxed_medium_env_baseline,
+            "SMALL": relaxed_small_env_baseline,
         }
     }
 

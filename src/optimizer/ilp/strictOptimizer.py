@@ -70,7 +70,7 @@ class StrictOptimizer(Optimizer):
                         self.opt_model.addConstr(
                             grb.quicksum(self.x_vars[int(row["node"]), int(row["group"]), int(row["task"]), k]
                                         for k in self.sets_K[int(row["node"])]) == 1,
-                            name="constraint_premapped_task_{0}_on_{1}".format(int(row["task"]), int(row["node"]))
+                            name="constraint_premapped_task_{0}_on_{1}_core_group_{2}".format(int(row["task"]), int(row["node"]), int(row["group"]))
                         )
 
             for y_val_df_row in y_val_df.iterrows():
@@ -430,6 +430,14 @@ class StrictOptimizer(Optimizer):
                 "objective_value": [self.opt_model.objVal],
                 "deadline": [self.deadline]
             })
+
+            edges = self.task_graph.get_edges()
+            edges_df = pd.DataFrame(edges, columns=["src", "dest", "weight"])
+            arch_list = self.ecc.get_architecture()
+            architecture_df = pd.DataFrame(arch_list, columns=["node_src","node_src_layer","node_dest","node_dest_layer"])
+            dvfs_list = self.ecc.get_dvfs_levels()
+            dvfs_df = pd.DataFrame(dvfs_list, columns=["node", "frequencies"])
+
             return {
                 "status": status,
                 "mapping_df": mapping_df,
@@ -439,7 +447,10 @@ class StrictOptimizer(Optimizer):
                 "task_mapping_output_df": task_mapping_output_df,
                 "edge_mapping_output_df": edge_mapping_output_df,
                 "node_status_df": z_df,
-                "opt_time_df": time_df
+                "opt_time_df": time_df,
+                "edges_df": edges_df,
+                "architecture_df": architecture_df,
+                "dvfs_df": dvfs_df
             }
 
         else:

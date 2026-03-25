@@ -138,3 +138,17 @@ class StrictECC:
             connected_nodes[self.nodes[n].layer_idx].append(n)
 
         return connected_nodes
+    
+    def get_architecture(self):
+        arch_list = []
+        for link in self.network_links:
+            src_node = self.nodes[link[0]]
+            dest_node = self.nodes[link[1]]
+            arch_list.append((src_node.id, src_node.layer, dest_node.id, dest_node.layer))
+        return arch_list
+
+    def get_dvfs_levels(self):
+        frequency_levels = []
+        for node in self.nodes:
+            frequency_levels.append((node.id, len(node.frequencies)))
+        return frequency_levels
