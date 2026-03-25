@@ -3,10 +3,25 @@ import glob
 import pandas as pd
 import json
 import re
+import sys
 
 # Find all STEP folders and sort them numerically
-step_folders = glob.glob('STEP*')
-step_folders.sort(key=lambda x: int(re.search(r'\d+', x).group()) if re.search(r'\d+', x) else 0)
+# Get parent folder from command line arguments
+if len(sys.argv) < 2:
+    print("Usage: python visualizer.py <parent_folder_path>")
+    print("Example: python visualizer.py /path/to/parent/folder")
+    sys.exit(1)
+
+parent_folder = sys.argv[1]
+
+# Check if the folder exists
+if not os.path.isdir(parent_folder):
+    print(f"Error: The folder '{parent_folder}' does not exist.")
+    sys.exit(1)
+
+# Find all STEP folders inside the parent folder
+step_folders = glob.glob(os.path.join(parent_folder, 'STEP*'))
+step_folders.sort(key=lambda x: int(re.search(r'\d+', os.path.basename(x)).group()) if re.search(r'\d+', os.path.basename(x)) else 0)
 
 if not step_folders:
     print("No STEP folders found. Please ensure the script is in the same directory as the STEP folders.")
@@ -147,7 +162,8 @@ for step_dir in step_folders:
     } for _, row in edges_df.iterrows()]
 
     # 5. Store all processed data for this step
-    all_steps_data[step_dir] = {
+    step_name = os.path.basename(step_dir)
+    all_steps_data[step_name] = {
         'arch_nodes': arch_nodes_list,
         'arch_edges': arch_edges_list,
         'task_nodes': task_nodes_list,
@@ -157,6 +173,12 @@ for step_dir in step_folders:
 
 # Convert massive dict to JSON string for JS
 all_steps_json = json.dumps(all_steps_data)
+
+# Write the data to a separate JS file
+data_js_content = f"const stepsData = {all_steps_json};\n"
+data_js_file = os.path.join(parent_folder, 'data.js')
+with open(data_js_file, 'w') as f:
+    f.write(data_js_content)
 
 # --- HTML Generation ---
 html_template = f"""
@@ -242,9 +264,14 @@ html_template = f"""
         <div class="legend-item"><div class="line-box" style="border-top: 4px solid #ff5722;"></div> Active Link</div>
     </div>
 
+    <script type="text/javascript" src="data.js"></script>
     <script type="text/javascript">
-        const stepsData = {all_steps_json};
         const stepNames = Object.keys(stepsData);
+        stepNames.sort((a, b) => {{
+            let numA = parseInt(a.replace(/\\D/g, '')) || 0;
+            let numB = parseInt(b.replace(/\\D/g, '')) || 0;
+            return numA - numB;
+        }});
 
         var arch_nodes = new vis.DataSet();
         var arch_edges = new vis.DataSet();
@@ -391,7 +418,7 @@ html_template = f"""
 """
 
 # Save to an HTML file
-file_name = 'continuum_multistep_dashboard.html'
+file_name = os.path.join(parent_folder, 'continuum_multistep_dashboard.html')
 with open(file_name, 'w') as f:
     f.write(html_template)
 print(f"File '{file_name}' generated successfully with sorting and frequency color coding!")
