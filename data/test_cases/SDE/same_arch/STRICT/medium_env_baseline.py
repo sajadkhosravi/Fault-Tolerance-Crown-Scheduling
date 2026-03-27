@@ -45,6 +45,7 @@ class Config:
                 "deadline": self.deadline,
                 "deadline_type": self.deadline_type,
                 "base_run_config": "sde_medium_env_baseline",
+                "backup": 1,
                 "steps": [
                     {
                         "task_graph": [

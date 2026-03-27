@@ -70,8 +70,12 @@ class Runner:
         method = run_conf["method"]
         method_type = run_conf["method_type"]
         preserve_mapping_level = run_conf["preserve_mapping_level"] if "preserve_mapping_level" in run_conf else None
+        backup = run_conf["backup"] if "backup" in run_conf else 0
+        self.task_graph.backup = backup if backup > 0  else 0
 
         logging.info(f'Running {run_conf["id"]} by {self.env}_{method}_{method_type}...')
+        logging.info(f'Preserve mapping level: {preserve_mapping_level}')
+        logging.info(f'Number of backup for each tasks: {self.task_graph.backup}')
 
         initial_deadline = preset_deadline
         opt_result = {
@@ -110,9 +114,9 @@ class Runner:
                 fault_free_results = copy.deepcopy(opt_result)
 
             if preserve_mapping_level is not None:
-                print("Preserving mapping level: ", preserve_mapping_level)
+                logging.info(f'Preserving mapping level: {preserve_mapping_level}')
             else:
-                print("Not preserving mapping level")
+                logging.info(f'Not preserving mapping level')
             optimizer.initialize_variables(fault_free_results, failed_nodes, preserve_mapping_level)
             opt_info = optimizer.optimize()
 

@@ -15,6 +15,7 @@ class Optimizer:
         self.set_U = []
         self.sets_I = []
         self.set_J = []
+        self.set_R = []
         self.sets_K = []
         self.sets_M = []
         self.x_vars = {}

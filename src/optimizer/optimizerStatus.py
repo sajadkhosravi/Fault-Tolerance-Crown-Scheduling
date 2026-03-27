@@ -5,3 +5,16 @@ class Status(Enum):
     FEASIBLE = "feasible"
     INFEASIBLE = "infeasible"
     TIMEOUT = "timeout"
+
+
+class Method(Enum):
+    BASE_LINE = "baseline"
+    BASE_LINE_PRESERVE_MAPPING = "baseline_preserve_mapping"
+    PRIMARY_BACKUP_TWO_STEP = "primary_backup_two_step"
+    PRIMARY_BACKUP_ONE_STEP = "primary_backup_one_step"
+    PRIMARY_BACKUP_BUDDY_NODES = "primary_backup_buddy_nodes"
+    PRIMARY_BACKUP_BACKUP_NODE = "primary_backup_backup_node"
+
+class Algorithm(Enum):
+    ILP = "ILP"
+    SAST = "SAST"
