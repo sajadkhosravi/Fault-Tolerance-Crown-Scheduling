@@ -5,7 +5,6 @@ import json
 import re
 import sys
 
-# Find all STEP folders and sort them numerically
 # Get parent folder from command line arguments
 if len(sys.argv) < 2:
     print("Usage: python visualizer.py <parent_folder_path>")
@@ -25,7 +24,7 @@ step_folders.sort(key=lambda x: int(re.search(r'\d+', os.path.basename(x)).group
 
 if not step_folders:
     print("No STEP folders found. Please ensure the script is in the same directory as the STEP folders.")
-    exit()
+    sys.exit()
 
 all_steps_data = {}
 
@@ -42,7 +41,11 @@ for step_dir in step_folders:
         opt_time_df = pd.read_csv(os.path.join(step_dir, 'opt_time.csv'))
         overall_energy_df = pd.read_csv(os.path.join(step_dir, 'overall_energy.csv'))
         edges_df = pd.read_csv(os.path.join(step_dir, 'edges.csv'))
-        dvfs_df = pd.read_csv(os.path.join(step_dir, 'DVFS.csv'))
+        dvfs_df = pd.read_csv(os.path.join(step_dir, 'dvfs.csv'))
+        try:
+            task_info_df = pd.read_csv(os.path.join(step_dir, 'task_mapping_output.csv'))
+        except Exception:
+            task_info_df = pd.DataFrame()
     except Exception as e:
         print(f"Skipping {step_dir} due to missing files or error: {e}")
         continue
@@ -68,12 +71,20 @@ for step_dir in step_folders:
     }
 
     # --- Process Task Mappings ---
-    mapped_tasks = task_mapping_df[task_mapping_df['solution_value'] == 1.0]
+    mapped_tasks = task_mapping_df[task_mapping_df['solution_value'] == 1.0].copy()
     
-    # FIXED: Added include_groups=False to silence the Pandas Deprecation Warning
+    if not task_info_df.empty:
+        cols_to_use = task_info_df.columns.difference(mapped_tasks.columns).tolist() + ['task']
+        mapped_tasks = mapped_tasks.merge(task_info_df[cols_to_use], on='task', how='left')
+
+    if 'task_type' not in mapped_tasks.columns:
+        mapped_tasks['task_type'] = 'UNKNOWN'
+    if 'task_name' not in mapped_tasks.columns:
+        mapped_tasks['task_name'] = 'UNKNOWN'
+
     node_tasks_dict = (
         mapped_tasks.groupby('node')
-        .apply(lambda x: x[['task', 'group', 'frequency']].to_dict('records'), include_groups=False)
+        .apply(lambda x: x[['task', 'group', 'frequency', 'task_type', 'task_name']].to_dict('records'), include_groups=False)
         .to_dict()
     )
 
@@ -85,38 +96,63 @@ for step_dir in step_folders:
     layer_colors_active = {'CLOUD': '#b2ebf2', 'EDGE': '#fff59d', 'DEVICE': '#c8e6c9'}
     layer_borders_active = {'CLOUD': '#00acc1', 'EDGE': '#fbc02d', 'DEVICE': '#43a047'}
 
-    # 2. Build Architecture Nodes
-    arch_nodes_dict = {}
+    # --- NEW: Perfectly Calculate X/Y Coordinates per Layer ---
+    # 1. Identify all unique nodes and their corresponding layers
+    unique_nodes = {}
     for _, row in arch_df.iterrows():
-        src, src_layer = int(row['node_src']), row['node_src_layer']
-        dest, dest_layer = int(row['node_dest']), row['node_dest_layer']
+        unique_nodes[int(row['node_src'])] = row['node_src_layer']
+        unique_nodes[int(row['node_dest'])] = row['node_dest_layer']
         
-        for node_id, layer in [(src, src_layer), (dest, dest_layer)]:
-            if node_id not in arch_nodes_dict:
-                is_active = status_dict.get(node_id, 0.0) > 0.5
-                tasks = node_tasks_dict.get(node_id, [])
-                task_count = len(tasks)
-                energy_data = energy_dict.get(node_id, {'computation': 0, 'base_power': 0, 'communication': 0, 'overall': 0, 'power': 0})
-                max_freq = dvfs_dict.get(node_id, 1) 
-                
-                label = f"Node {node_id}\n({layer})\nTasks: {task_count}\nEnergy: {energy_data['overall']:.1f}"
-                
-                if is_active:
-                    bg_color, border_color, font_color = layer_colors_active[layer], layer_borders_active[layer], '#333333'
-                    border_width, dashes = 2, False
-                else:
-                    bg_color, border_color, font_color = '#fdfdfd', '#bbbbbb', '#aaaaaa'
-                    border_width, dashes = 1, [5, 5]
-                
-                arch_nodes_dict[node_id] = {
-                    'id': node_id, 'label': label, 'level': layer_levels[layer], 'shape': 'box', 
-                    'color': {'background': bg_color, 'border': border_color}, 'font': {'color': font_color},
-                    'borderWidth': border_width, 'shapeProperties': {'borderDashes': dashes},
-                    'tasks': tasks, 'energy': energy_data, 'max_freq': max_freq 
-                }
+    layer_nodes = {'CLOUD': [], 'EDGE': [], 'DEVICE': []}
+    for node_id, layer in unique_nodes.items():
+        layer_nodes[layer].append(node_id)
+        
+    for layer in layer_nodes:
+        layer_nodes[layer].sort() # Ensure nodes are ordered left-to-right
+
+    # 2. Assign exact coordinates to enforce the horizontal line layout
+    node_coords = {}
+    layer_y_coords = {'CLOUD': 0, 'EDGE': 200, 'DEVICE': 400}
+    horizontal_spacing = 150
+    
+    for layer, nodes in layer_nodes.items():
+        num_nodes = len(nodes)
+        # Calculate the starting X so the entire row is perfectly centered around 0
+        start_x = -((num_nodes - 1) * horizontal_spacing) / 2
+        for i, node_id in enumerate(nodes):
+            node_coords[node_id] = {
+                'x': start_x + (i * horizontal_spacing),
+                'y': layer_y_coords[layer]
+            }
+
+    # --- Build Architecture Nodes List ---
+    arch_nodes_dict = {}
+    for node_id, layer in unique_nodes.items():
+        is_active = status_dict.get(node_id, 0.0) > 0.5
+        tasks = node_tasks_dict.get(node_id, [])
+        task_count = len(tasks)
+        energy_data = energy_dict.get(node_id, {'computation': 0, 'base_power': 0, 'communication': 0, 'overall': 0, 'power': 0})
+        max_freq = dvfs_dict.get(node_id, 1) 
+        
+        label = f"Node {node_id}\n({layer})\nTasks: {task_count}\nEnergy: {energy_data['overall']:.1f}"
+        
+        if is_active:
+            bg_color, border_color, font_color = layer_colors_active[layer], layer_borders_active[layer], '#333333'
+            border_width, dashes = 2, False
+        else:
+            bg_color, border_color, font_color = '#fdfdfd', '#bbbbbb', '#aaaaaa'
+            border_width, dashes = 1, [5, 5]
+        
+        arch_nodes_dict[node_id] = {
+            'id': node_id, 'label': label, 'level': layer_levels[layer], 'shape': 'box', 
+            'color': {'background': bg_color, 'border': border_color}, 'font': {'color': font_color},
+            'borderWidth': border_width, 'shapeProperties': {'borderDashes': dashes},
+            'tasks': tasks, 'energy': energy_data, 'max_freq': max_freq,
+            'x': node_coords[node_id]['x'], 'y': node_coords[node_id]['y'] # Injects the perfectly aligned coordinates
+        }
     arch_nodes_list = list(arch_nodes_dict.values())
 
-    # 3. Build Architecture Links
+    # --- Build Architecture Links ---
     active_edges_counts = {}
     for _, row in mapping_df.iterrows():
         src, target = int(row['src_node']), int(row['target_node'])
@@ -152,7 +188,7 @@ for step_dir in step_folders:
             'font': {'align': 'middle', 'color': '#d84315', 'strokeWidth': 2, 'strokeColor': '#ffffff'}
         })
 
-    # 4. Build Task Graph (DAG)
+    # --- Build Task Graph (DAG) ---
     unique_tasks = set(edges_df['src']).union(set(edges_df['dest']))
     task_nodes_list = [{'id': int(t), 'label': str(t), 'shape': 'circle', 'color': {'background': '#e3f2fd', 'border': '#90caf9'}} for t in unique_tasks]
     
@@ -171,7 +207,7 @@ for step_dir in step_folders:
         'summary': summary_data
     }
 
-# Convert massive dict to JSON string for JS
+# Convert dict to JSON string for JS
 all_steps_json = json.dumps(all_steps_data)
 
 # Write the data to a separate JS file
@@ -203,7 +239,7 @@ html_template = f"""
         #network-graph, #task-graph {{ width: 100%; height: 100%; border: 1px solid #dcdde1; border-radius: 8px; background-color: #ffffff; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }}
         h3.section-title {{ position: absolute; top: -15px; left: 20px; background: white; padding: 0 10px; color: #34495e; font-size: 16px; font-weight: bold; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); z-index: 100; }}
 
-        #summary-panel {{ position: absolute; top: 40px; left: 20px; width: 250px; background-color: rgba(255, 255, 255, 0.95); border: 1px solid #c8d6e5; border-radius: 8px; padding: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.15); z-index: 1000; backdrop-filter: blur(5px); }}
+        #summary-panel {{ position: absolute; top: 40px; left: 20px; width: 250px; background-color: rgba(255, 255, 255, 0.95); border: 1px solid #c8d6e5; border-radius: 8px; padding: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.15); z-index: 1000; backdrop-filter: blur(5px); pointer-events: none; }}
         #summary-panel h3 {{ margin-top: 0; margin-bottom: 10px; color: #2f3640; border-bottom: 2px solid #4cd137; padding-bottom: 5px; font-size: 16px; }}
         #summary-panel h4 {{ margin-top: 15px; margin-bottom: 8px; color: #2f3640; border-bottom: 1px solid #dcdde1; padding-bottom: 3px; font-size: 14px; }}
 
@@ -217,7 +253,7 @@ html_template = f"""
         .task-card {{ border-radius: 5px; padding: 10px; margin-bottom: 10px; font-size: 14px; transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
         .task-card strong {{ font-weight: 700; }}
         
-        .close-btn {{ float: right; cursor: pointer; color: #718093; font-size: 18px; line-height: 18px; }}
+        .close-btn {{ float: right; cursor: pointer; color: #718093; font-size: 18px; line-height: 18px; pointer-events: auto; }}
         .close-btn:hover {{ color: #e84118; }}
 
         .legend {{ display: flex; justify-content: center; gap: 15px; margin-top: 15px; flex-wrap: wrap; }}
@@ -262,6 +298,8 @@ html_template = f"""
         <div class="legend-item"><div class="dashed-box"></div> Inactive Node</div>
         <div class="legend-item"><div class="line-box" style="border-top: 2px dashed #cccccc;"></div> Passive Link</div>
         <div class="legend-item"><div class="line-box" style="border-top: 4px solid #ff5722;"></div> Active Link</div>
+        <div class="legend-item"><div class="color-box" style="background-color: #ffeb3b; border: 2px solid #f57f17;"></div> Mapped Task</div>
+        <div class="legend-item"><div class="color-box" style="background-color: #e040fb; border: 2px solid #aa00ff;"></div> TRANSFER Task</div>
     </div>
 
     <script type="text/javascript" src="data.js"></script>
@@ -278,10 +316,11 @@ html_template = f"""
         var task_nodes = new vis.DataSet();
         var task_edges = new vis.DataSet();
 
+        // Maintain hierarchical: false to allow vertical and horizontal dragging freely
         var arch_network = new vis.Network(document.getElementById("network-graph"), {{nodes: arch_nodes, edges: arch_edges}}, {{
-            layout: {{ hierarchical: {{ direction: "UD", sortMethod: "directed", levelSeparation: 250, nodeSpacing: 100 }} }},
+            layout: {{ hierarchical: false }},
             physics: false, edges: {{ smooth: {{ type: 'cubicBezier', forceDirection: 'vertical', roundness: 0.4 }} }},
-            interaction: {{ hover: true, zoomView: true, dragView: true }}
+            interaction: {{ hover: true, zoomView: true, dragView: true, dragNodes: true }}
         }});
 
         var task_network = new vis.Network(document.getElementById("task-graph"), {{nodes: task_nodes, edges: task_edges}}, {{
@@ -354,7 +393,11 @@ html_template = f"""
                     var taskIds = [];
                     tasks.forEach(function(t) {{
                         taskIds.push(t.task);
-                        highlightArray.push({{id: t.task, color: {{background: '#ffeb3b', border: '#f57f17'}}}});
+                        if (t.task_type === 'TRANSFER') {{
+                            highlightArray.push({{id: t.task, color: {{background: '#e040fb', border: '#aa00ff'}}}}); // Purple
+                        }} else {{
+                            highlightArray.push({{id: t.task, color: {{background: '#ffeb3b', border: '#f57f17'}}}}); // Standard Yellow
+                        }}
                     }});
                     task_nodes.update(highlightArray);
                     task_network.fit({{nodes: taskIds, animation: true}});
@@ -380,13 +423,16 @@ html_template = f"""
                         let maxLevel = Math.max(1, maxFreq - 1);
                         let ratio = Math.max(0, Math.min(1, freq / maxLevel));
                         
-                        // FIXED: Using standard string concatenation to prevent Python f-string errors
                         let lightness = 95 - (ratio * 60);
                         let bgColor = "hsl(0, 100%, " + lightness + "%)";
                         let textColor = lightness < 60 ? 'white' : '#2c3e50';
 
+                        let taskName = (tasks[i].task_name && tasks[i].task_name !== 'UNKNOWN') ? " (" + tasks[i].task_name + ")" : "";
+                        let taskType = tasks[i].task_type || 'UNKNOWN';
+
                         html += "<div class='task-card' style='background-color: " + bgColor + "; border: 1px solid #ffcdd2;'>" +
-                                    "<div style='color: " + textColor + "'><strong>Task ID:</strong> " + tasks[i].task + "</div>" +
+                                    "<div style='color: " + textColor + "'><strong>Task ID:</strong> " + tasks[i].task + taskName + "</div>" +
+                                    "<div style='color: " + textColor + "'><strong>Type:</strong> " + taskType + "</div>" +
                                     "<div style='color: " + textColor + "'><strong>Core Group:</strong> " + tasks[i].group + "</div>" +
                                     "<div style='color: " + textColor + "'><strong>Frequency:</strong> " + tasks[i].frequency + " / " + maxLevel + "</div>" +
                                  "</div>";
@@ -421,4 +467,4 @@ html_template = f"""
 file_name = os.path.join(parent_folder, 'continuum_multistep_dashboard.html')
 with open(file_name, 'w') as f:
     f.write(html_template)
-print(f"File '{file_name}' generated successfully with sorting and frequency color coding!")
+print(f"File '{file_name}' generated successfully with sorting, frequency color coding, and perfect alignment!")
