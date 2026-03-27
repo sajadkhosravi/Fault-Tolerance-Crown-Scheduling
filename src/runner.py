@@ -69,7 +69,7 @@ class Runner:
         steps = run_conf["steps"]
         method = run_conf["method"]
         method_type = run_conf["method_type"]
-        preserve_mapping_level = run_conf["preserve_mapping_level"] if "preserve_mapping_level" in run_conf else "NONE"
+        preserve_mapping_level = run_conf["preserve_mapping_level"] if "preserve_mapping_level" in run_conf else None
 
         logging.info(f'Running {run_conf["id"]} by {self.env}_{method}_{method_type}...')
 
@@ -106,8 +106,14 @@ class Runner:
                 initial_deadline = deadline
 
             logging.info(f'{deadline=}')
-            previous_round_result = copy.deepcopy(opt_result)
-            optimizer.initialize_variables(opt_result, failed_nodes, preserve_mapping_level)
+            if step < 2:
+                fault_free_results = copy.deepcopy(opt_result)
+
+            if preserve_mapping_level is not None:
+                print("Preserving mapping level: ", preserve_mapping_level)
+            else:
+                print("Not preserving mapping level")
+            optimizer.initialize_variables(fault_free_results, failed_nodes, preserve_mapping_level)
             opt_info = optimizer.optimize()
 
             result_path = run_conf["output_dir"]
@@ -121,9 +127,6 @@ class Runner:
                 opt_result = optimizer.get_results(opt_info["status"], opt_info["opt_time"])
 
             optimizer.print_results(opt_result, result_path)
-
-            if opt_info["status"] == OPT_STATUS.INFEASIBLE:
-                opt_result = previous_round_result
 
             logging.info(f'Optimizer: {self.env}_{method}_{method_type} Status: {opt_info["status"].value}')
 

@@ -444,6 +444,14 @@ class RelaxedOptimizer(Optimizer):
                 "objective_value": [self.opt_model.objVal],
                 "deadline": [self.deadline]
             })
+
+            edges = self.task_graph.get_edges()
+            edges_df = pd.DataFrame(edges, columns=["src", "dest", "weight"])
+            arch_list = self.ecc.get_architecture()
+            architecture_df = pd.DataFrame(arch_list, columns=["node_src","node_src_layer","node_dest","node_dest_layer"])
+            dvfs_list = self.ecc.get_dvfs_levels()
+            dvfs_df = pd.DataFrame(dvfs_list, columns=["node", "frequencies"])
+
             return {
                 "status": status,
                 "mapping_df": mapping_df,
@@ -453,7 +461,10 @@ class RelaxedOptimizer(Optimizer):
                 "task_mapping_output_df": task_mapping_output_df,
                 "edge_mapping_output_df": edge_mapping_output_df,
                 "node_status_df": z_df,
-                "opt_time_df": time_df
+                "opt_time_df": time_df,
+                "edges_df": edges_df,
+                "architecture_df": architecture_df,
+                "dvfs_df": dvfs_df
             }
 
         else:
