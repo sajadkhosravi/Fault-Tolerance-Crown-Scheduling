@@ -147,8 +147,8 @@ class StrictECC:
             arch_list.append((src_node.id, src_node.layer, dest_node.id, dest_node.layer))
         return arch_list
 
-    def get_dvfs_levels(self):
+    def get_core_info(self):
         frequency_levels = []
         for node in self.nodes:
-            frequency_levels.append((node.id, len(node.frequencies)))
+            frequency_levels.append((node.id, len(node.frequencies), node.cores))
         return frequency_levels

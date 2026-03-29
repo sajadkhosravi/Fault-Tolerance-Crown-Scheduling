@@ -373,6 +373,7 @@ class RelaxedOptimizer(Optimizer):
 
             node_computational_energies = [0.0] * num_nodes
             task_energies = [0.0] * self.task_graph.num_tasks
+            task_runtimes = [0.0] * self.task_graph.num_tasks
             for i in range(self.task_graph.num_tasks):
                 task_energy = self.ecc.nodes[node_mapping[i]].get_task_energy(group_mapping[i],
                                                                               self.task_graph.tasks[i].workload,
@@ -381,6 +382,11 @@ class RelaxedOptimizer(Optimizer):
                                                                               assigned_freqs[i])
                 node_computational_energies[node_mapping[i]] += task_energy
                 task_energies[i] = task_energy
+                task_runtimes[i] = self.ecc.nodes[node_mapping[i]].get_task_runtime(group_mapping[i],
+                                                                                   self.task_graph.tasks[i].workload,
+                                                                                   self.task_graph.tasks[i].max_width,
+                                                                                   self.task_graph.tasks[i].type,
+                                                                                   assigned_freqs[i])
 
             node_energies = [0.0] * num_nodes
             for i in range(num_nodes):
@@ -408,7 +414,7 @@ class RelaxedOptimizer(Optimizer):
 
             task_mapping_output_df = pd.DataFrame(
                 columns=["node", "node_layer", "instance", "task", "task_name", "task_type", "group", "frequency",
-                         "energy"])
+                         "energy", "execution_time"])
             for i in range(self.task_graph.num_tasks):
                 task_mapping_output_df.loc[i] = [node_mapping[i],
                                                  self.ecc.nodes[node_mapping[i]].layer,
@@ -418,7 +424,8 @@ class RelaxedOptimizer(Optimizer):
                                                  self.task_graph.tasks[i].type,
                                                  group_mapping[i],
                                                  assigned_freqs[i],
-                                                 task_energies[i]
+                                                 task_energies[i],
+                                                 task_runtimes[i]
                                                  ]
 
             edge_mapping_output_df = pd.DataFrame(
@@ -449,8 +456,8 @@ class RelaxedOptimizer(Optimizer):
             edges_df = pd.DataFrame(edges, columns=["src", "dest", "weight"])
             arch_list = self.ecc.get_architecture()
             architecture_df = pd.DataFrame(arch_list, columns=["node_src","node_src_layer","node_dest","node_dest_layer"])
-            dvfs_list = self.ecc.get_dvfs_levels()
-            dvfs_df = pd.DataFrame(dvfs_list, columns=["node", "frequencies"])
+            core_info_list = self.ecc.get_core_info()
+            cores_df = pd.DataFrame(core_info_list, columns=["node", "frequencies", "cores"])
 
             return {
                 "status": status,
@@ -464,7 +471,7 @@ class RelaxedOptimizer(Optimizer):
                 "opt_time_df": time_df,
                 "edges_df": edges_df,
                 "architecture_df": architecture_df,
-                "dvfs_df": dvfs_df
+                "cores_df": cores_df
             }
 
         else:
