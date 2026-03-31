@@ -1,5 +1,7 @@
 from src.optimizer.optimizer import Optimizer
 from src.optimizer.optimizerStatus import Status as OPT_STATUS
+from src.component.architecture.node_status import Status as NodeStatus
+from src.optimizer.preserve_mapping_levels import Level as PreserveMappingLevel
 import gurobipy as grb
 import pandas as pd
 import time
@@ -13,48 +15,75 @@ class StrictOptimizer(Optimizer):
 
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
-        self.opt_model.setParam('TimeLimit', timeout)
-        logging.getLogger('gurobipy').setLevel(logging.CRITICAL)
+        self.opt_model.setParam("TimeLimit", timeout)
+        logging.getLogger("gurobipy").setLevel(logging.CRITICAL)
         # =================================================
 
-    def initialize_variables(self, failed_nodes=[]):
+    def initialize_variables(self):
         num_nodes = self.ecc.get_num_nodes()
         self.set_U = range(0, num_nodes)
-        self.sets_I = [range(1, node.num_core_groups + 1)
-                       for node in self.ecc.nodes]
+        self.sets_I = [range(1, node.num_core_groups + 1) for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
-        self.set_R = [self.task_graph.backup + 1 for _ in range(
-            0, self.task_graph.num_tasks)]
-        self.sets_K = [range(0, len(node.frequencies))
-                       for node in self.ecc.nodes]
+        self.set_R = [
+            self.task_graph.backup + 1 for _ in range(0, self.task_graph.num_tasks)
+        ]
+        self.sets_K = [range(0, len(node.frequencies)) for node in self.ecc.nodes]
         self.sets_M = [range(1, node.cores + 1) for node in self.ecc.nodes]
+        
+        failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
 
         # x_{j,r,u,i,k} = 1 iff replica r of task j runs in subgroup i of node u=(l,d) on frequency level k
         self.x_vars = {
-            (j, r, u, i, k): self.opt_model.addVar(vtype=grb.GRB.BINARY, name="x_{0}_{1}_{2}_{3}_{4}".format(j, r, u, i, k)) for j in self.set_J for r in range(self.set_R[j]) for u in self.set_U for i in self.sets_I[u] for k in self.sets_K[u]}
+            (j, r, u, i, k): self.opt_model.addVar(
+                vtype=grb.GRB.BINARY, name="x_{0}_{1}_{2}_{3}_{4}".format(j, r, u, i, k)
+            )
+            for j in self.set_J
+            for r in range(self.set_R[j])
+            for u in self.set_U
+            for i in self.sets_I[u]
+            for k in self.sets_K[u]
+        }
 
         # y_{u,v,s,r,d,r'} = 1 iff task graph edge ((s,r),(d,r')) is mapped to network link (u,v)
         self.y_vars = {
-            (u, v, s, r, d, rdash): self.opt_model.addVar(vtype=grb.GRB.BINARY, name="y_{0}_{1}_{2}_{3}_{4}_{5}".format(u, v, s, r, d, rdash)) for
-            u in self.set_U for v in self.set_U for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d])}
+            (u, v, s, r, d, rdash): self.opt_model.addVar(
+                vtype=grb.GRB.BINARY,
+                name="y_{0}_{1}_{2}_{3}_{4}_{5}".format(u, v, s, r, d, rdash),
+            )
+            for u in self.set_U
+            for v in self.set_U
+            for s, d in self.task_graph.edges
+            for r in range(self.set_R[s])
+            for rdash in range(self.set_R[d])
+        }
 
         # z_u = 1 iff node u must be active, i.e. if at least one task is mapped to node u
-        self.z_vars = {(u): self.opt_model.addVar(
-            vtype=grb.GRB.BINARY, name="z_{0}".format(u)) for u in self.set_U}
+        self.z_vars = {
+            (u): self.opt_model.addVar(vtype=grb.GRB.BINARY, name="z_{0}".format(u))
+            for u in self.set_U
+        }
 
         for node_id in failed_nodes:
             for i in self.sets_I[node_id]:
                 for j in self.set_J:
                     for r in range(self.set_R[j]):
                         for k in self.sets_K[node_id]:
-                            self.x_vars[j, r, node_id, i, k].setAttr(grb.GRB.Attr.LB, 0.0)
-                            self.x_vars[j, r, node_id, i, k].setAttr(grb.GRB.Attr.UB, 0.0)
+                            self.x_vars[j, r, node_id, i, k].setAttr(
+                                grb.GRB.Attr.LB, 0.0
+                            )
+                            self.x_vars[j, r, node_id, i, k].setAttr(
+                                grb.GRB.Attr.UB, 0.0
+                            )
             self.z_vars[node_id].setAttr(grb.GRB.Attr.LB, 0.0)
             self.z_vars[node_id].setAttr(grb.GRB.Attr.UB, 0.0)
 
         self.opt_model.update()
 
-    def premap_tasks(self, last_round_results, failed_nodes=[], preserve_mapping_level="NODE"):
+    def pre_map_tasks(
+        self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE
+    ):
+        
+        failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
         x_val_df = last_round_results["mapping_df"]
         y_val_df = last_round_results["links_mapping_df"]
         z_val_df = last_round_results["node_status_df"]
@@ -64,31 +93,65 @@ class StrictOptimizer(Optimizer):
                 if int(row["node"]) in failed_nodes:
                     continue
 
-                if preserve_mapping_level == "NODE":
+                if preserve_mapping_level == PreserveMappingLevel.NODE:
                     self.opt_model.addConstr(
-                        grb.quicksum(self.x_vars[int(row["task"]), int(row["replica"]), int(row["node"]), i, k]
-                                    for i in self.sets_I[int(row["node"])] for k in self.sets_K[int(row["node"])]) == 1,
+                        grb.quicksum(
+                            self.x_vars[int(row["task"]), int(row["replica"]),
+                                int(row["node"]), i, k]
+                            for i in self.sets_I[int(row["node"])]
+                            for k in self.sets_K[int(row["node"])]
+                        )
+                        == 1,
                         name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
-                            int(row["task"]), int(row["replica"]), int(row["node"]))
+                            int(row["task"]), int(row["replica"]), int(row["node"])
+                        ),
                     )
-                elif preserve_mapping_level == "CORE":
+                elif preserve_mapping_level == PreserveMappingLevel.CORE:
                     self.opt_model.addConstr(
-                        grb.quicksum(self.x_vars[int(row["task"]), int(row["replica"]), int(row["node"]), int(row["group"]), k]
-                                     for k in self.sets_K[int(row["node"])]) == 1,
+                        grb.quicksum(
+                            self.x_vars[
+                                int(row["task"]),
+                                int(row["replica"]),
+                                int(row["node"]),
+                                int(row["group"]),
+                                k,
+                            ]
+                            for k in self.sets_K[int(row["node"])]
+                        )
+                        == 1,
                         name="constraint_premapped_task_{0}_replica_{1}_on_{2}_core_group_{3}".format(
-                            int(row["task"]), int(row["replica"]), int(row["node"]), int(row["group"]))
+                            int(row["task"]),
+                            int(row["replica"]),
+                            int(row["node"]),
+                            int(row["group"]),
+                        ),
                     )
 
         for y_val_df_row in y_val_df.iterrows():
             row = y_val_df_row[1]
             if int(row["solution_value"]) == 1:
-                if int(row["link_source"]) in failed_nodes or int(row["link_target"]) in failed_nodes:
+                if (
+                    int(row["link_source"]) in failed_nodes
+                    or int(row["link_target"]) in failed_nodes
+                ):
                     continue
 
-                self.y_vars[int(row["link_source"]), int(row["link_target"]), int(row["edge_source"]), int(row["edge_source_replica"]), int(
-                    row["edge_target"]), int(row["edge_target_replica"])].setAttr(grb.GRB.Attr.LB, 1.0)
-                self.y_vars[int(row["link_source"]), int(row["link_target"]), int(row["edge_source"]), int(row["edge_source_replica"]), int(
-                    row["edge_target"]), int(row["edge_target_replica"])].setAttr(grb.GRB.Attr.UB, 1.0)
+                self.y_vars[
+                    int(row["link_source"]),
+                    int(row["link_target"]),
+                    int(row["edge_source"]),
+                    int(row["edge_source_replica"]),
+                    int(row["edge_target"]),
+                    int(row["edge_target_replica"]),
+                ].setAttr(grb.GRB.Attr.LB, 1.0)
+                self.y_vars[
+                    int(row["link_source"]),
+                    int(row["link_target"]),
+                    int(row["edge_source"]),
+                    int(row["edge_source_replica"]),
+                    int(row["edge_target"]),
+                    int(row["edge_target_replica"]),
+                ].setAttr(grb.GRB.Attr.UB, 1.0)
 
         for node_idx in range(len(z_val_df)):
             if int(z_val_df.loc[node_idx]["solution_value"]) == 1:
@@ -107,21 +170,28 @@ class StrictOptimizer(Optimizer):
             # For src tasks anad sink tasks, we map only the primary replica (r=0).
             self.opt_model.addConstr(
                 grb.quicksum(
-                    self.x_vars[source_task, 0, current_device, i, k] for i in self.sets_I[current_device] for k in
-                    self.sets_K[current_device]) == 1,
-                name="constraint_source_task_premapped_{0}".format(source_task)
+                    self.x_vars[source_task, 0, current_device, i, k]
+                    for i in self.sets_I[current_device]
+                    for k in self.sets_K[current_device]
+                )
+                == 1,
+                name="constraint_source_task_premapped_{0}".format(source_task),
             )
             current_device_idx += 1
             if current_device_idx >= len(devices):
                 current_device_idx = 0
 
         cloud_id = self.ecc.get_node_ids_by_layer("CLOUD")[0]
-        # Map all sink tasks to cloud
+        # Map all sink tasks to cloud, we map only the primary replica (r=0).
         for sink_task in self.task_graph.sink_tasks:
             self.opt_model.addConstr(
-                grb.quicksum(self.x_vars[sink_task, 0, cloud_id, i, k] for i in self.sets_I[cloud_id] for k in
-                             self.sets_K[cloud_id]) == 1,
-                name="constraint_sink_task_premapped_{0}".format(sink_task)
+                grb.quicksum(
+                    self.x_vars[sink_task, 0, cloud_id, i, k]
+                    for i in self.sets_I[cloud_id]
+                    for k in self.sets_K[cloud_id]
+                )
+                == 1,
+                name="constraint_sink_task_premapped_{0}".format(sink_task),
             )
 
         ################################################################
@@ -133,38 +203,58 @@ class StrictOptimizer(Optimizer):
             for r in range(self.set_R[j]):
                 self.opt_model.addConstr(
                     grb.quicksum(
-                        self.x_vars[j, r, u, i, k] for u in self.set_U for i in self.sets_I[u] for k in self.sets_K[u]) == 1,
-                    name="constraint_mapped_once_{0}_{1}".format(j, r)
+                        self.x_vars[j, r, u, i, k]
+                        for u in self.set_U
+                        for i in self.sets_I[u]
+                        for k in self.sets_K[u]
+                    )
+                    == 1,
+                    name="constraint_mapped_once_{0}_{1}".format(j, r),
                 )
 
         # Constraint: sum of task runtimes per core must not exceed deadline
         for u in self.set_U:
             for m in self.sets_M[u]:
                 self.opt_model.addConstr(
-                    grb.quicksum(self.x_vars[j, r, u, i, k] * self.ecc.nodes[u].get_task_runtime(i,
-                                                                                              self.task_graph.tasks[
-                                                                                                  j].workload,
-                                                                                              self.task_graph.tasks[
-                                                                                                  j].max_width,
-                                                                                              self.task_graph.tasks[
-                                                                                                  j].type,
-                                                                                              k)
-                                 for i in self.ecc.nodes[u].get_groups(m) for j in self.set_J for r in range(self.set_R[j]) for k in
-                                 self.sets_K[u]) <= self.deadline,
-                    name="constraint_deadline_{0}_{1}".format(u, m)
+                    grb.quicksum(
+                        self.x_vars[j, r, u, i, k]
+                        * self.ecc.nodes[u].get_task_runtime(
+                            i,
+                            self.task_graph.tasks[j].workload,
+                            self.task_graph.tasks[j].max_width,
+                            self.task_graph.tasks[j].type,
+                            k,
+                        )
+                        for i in self.ecc.nodes[u].get_groups(m)
+                        for j in self.set_J
+                        for r in range(self.set_R[j])
+                        for k in self.sets_K[u]
+                    )
+                    <= self.deadline,
+                    name="constraint_deadline_{0}_{1}".format(u, m),
                 )
 
-        # Constraint: force y_{u,v,r,s} to 1 if task graph edge (r,s) is mapped to network link (u,v)
+        # Constraint: force y_{u,v,s,r,d,r'} to 1 if task graph edge ((s,r),(d,r')) is mapped to network link (u,v)
         for u, v in self.ecc.network_links:
             for s, d in self.task_graph.edges:
                 for r in range(self.set_R[s]):
                     for rdash in range(self.set_R[d]):
                         self.opt_model.addConstr(
-                            self.y_vars[u, v, s, r, d, rdash] >= grb.quicksum(
-                                self.x_vars[s, r, u, i, k] for i in self.sets_I[u] for k in self.sets_K[u]) + grb.quicksum(
-                                self.x_vars[d, rdash, v, idash, kdash] for idash in self.sets_I[v] for kdash in self.sets_K[v]) - 1,
+                            self.y_vars[u, v, s, r, d, rdash]
+                            >= grb.quicksum(
+                                self.x_vars[s, r, u, i, k]
+                                for i in self.sets_I[u]
+                                for k in self.sets_K[u]
+                            )
+                            + grb.quicksum(
+                                self.x_vars[d, rdash, v, idash, kdash]
+                                for idash in self.sets_I[v]
+                                for kdash in self.sets_K[v]
+                            )
+                            - 1,
                             name="constraint_edges_mapped_one_{0}_{1}_{2}_{3}_{4}_{5}".format(
-                                u, v, s, r, d, rdash)
+                                u, v, s, r, d, rdash
+                            ),
                         )
 
         # Constraint: every task graph edge must be mapped to network link or to node-local shared memory
@@ -172,60 +262,104 @@ class StrictOptimizer(Optimizer):
             for r in range(self.set_R[s]):
                 for rdash in range(self.set_R[d]):
                     self.opt_model.addConstr(
-                        grb.quicksum(self.y_vars[u, v, s, r, d, rdash] for u, v in self.ecc.network_links) + grb.quicksum(
-                            self.y_vars[u, u, s, r, d, rdash] for u in self.set_U) == 1,
-                        name="constraint_all_edges_mapped_{0}_{1}".format(r, s)
+                        grb.quicksum(
+                            self.y_vars[u, v, s, r, d, rdash]
+                            for u, v in self.ecc.network_links
+                        )
+                        + grb.quicksum(
+                            self.y_vars[u, u, s, r, d, rdash] for u in self.set_U
+                        )
+                        == 1,
+                        name="constraint_all_edges_mapped_{0}_{1}".format(r, s),
                     )
 
         # Constraint: no backwards data flow
         for u in self.set_U:
             for v in self.set_U:
-                if u != v and self.ecc.nodes[u].layer_idx >= self.ecc.nodes[v].layer_idx:
+                if (
+                    u != v
+                    and self.ecc.nodes[u].layer_idx >= self.ecc.nodes[v].layer_idx
+                ):
                     self.opt_model.addConstr(
-                        grb.quicksum(self.y_vars[u, v, s, r, d, rdash]
-                                     for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d])) == 0,
-                        name="constraint_backwards_dataflow_{0}_{1}".format(u, v)
+                        grb.quicksum(
+                            self.y_vars[u, v, s, r, d, rdash]
+                            for s, d in self.task_graph.edges
+                            for r in range(self.set_R[s])
+                            for rdash in range(self.set_R[d])
+                        )
+                        == 0,
+                        name="constraint_backwards_dataflow_{0}_{1}".format(u, v),
                     )
 
         for u in self.set_U:
             if self.ecc.nodes[u].layer == "DEVICE":
                 self.opt_model.addConstr(
                     grb.quicksum(
-                        self.y_vars[u, v, s, r, d, rdash] * self.task_graph.edges[(s, d)].weight for v in self.set_U for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d])
-                        if self.ecc.nodes[v].layer == "EDGE" and (
-                            u, v) in self.ecc.network_links) <= self.ecc.get_node_outgoing_links_volume(u, "EDGE",
-                                                                                                        self.deadline),
-                    name="constraint_upload_bandwidth_device_{0}".format(u)
+                        self.y_vars[u, v, s, r, d, rdash]
+                        * self.task_graph.edges[(s, d)].weight
+                        for v in self.set_U
+                        for s, d in self.task_graph.edges
+                        for r in range(self.set_R[s])
+                        for rdash in range(self.set_R[d])
+                        if self.ecc.nodes[v].layer == "EDGE"
+                        and (u, v) in self.ecc.network_links
+                    )
+                    <= self.ecc.get_node_outgoing_links_volume(
+                        u, "EDGE", self.deadline
+                    ),
+                    name="constraint_upload_bandwidth_device_{0}".format(u),
                 )
 
             elif self.ecc.nodes[u].layer == "EDGE":
                 self.opt_model.addConstr(
                     grb.quicksum(
-                        self.y_vars[v, u, s, r, d, rdash] * self.task_graph.edges[(s, d)].weight for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d])
-                        for v in self.set_U if self.ecc.nodes[v].layer == "DEVICE" and (
-                            v, u) in self.ecc.network_links) <= self.ecc.get_node_incoming_links_volume(u, "DEVICE",
-                                                                                                        self.deadline),
-                    name="constraint_download_bandwidth_edge_{0}_from_device".format(
-                        u)
+                        self.y_vars[v, u, s, r, d, rdash]
+                        * self.task_graph.edges[(s, d)].weight
+                        for s, d in self.task_graph.edges
+                        for r in range(self.set_R[s])
+                        for rdash in range(self.set_R[d])
+                        for v in self.set_U
+                        if self.ecc.nodes[v].layer == "DEVICE"
+                        and (v, u) in self.ecc.network_links
+                    )
+                    <= self.ecc.get_node_incoming_links_volume(
+                        u, "DEVICE", self.deadline
+                    ),
+                    name="constraint_download_bandwidth_edge_{0}_from_device".format(u),
                 )
                 self.opt_model.addConstr(
                     grb.quicksum(
-                        self.y_vars[u, v, s, r, d, rdash] * self.task_graph.edges[(s, d)].weight for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d])
-                        for v in self.set_U if self.ecc.nodes[v].layer == "CLOUD" and (
-                            u, v) in self.ecc.network_links) <= self.ecc.get_node_outgoing_links_volume(u, "CLOUD",
-                                                                                                        self.deadline),
-                    name="constraint_upload_bandwidth_edge_{0}_to_cloud".format(
-                        u)
+                        self.y_vars[u, v, s, r, d, rdash]
+                        * self.task_graph.edges[(s, d)].weight
+                        for s, d in self.task_graph.edges
+                        for r in range(self.set_R[s])
+                        for rdash in range(self.set_R[d])
+                        for v in self.set_U
+                        if self.ecc.nodes[v].layer == "CLOUD"
+                        and (u, v) in self.ecc.network_links
+                    )
+                    <= self.ecc.get_node_outgoing_links_volume(
+                        u, "CLOUD", self.deadline
+                    ),
+                    name="constraint_upload_bandwidth_edge_{0}_to_cloud".format(u),
                 )
 
             elif self.ecc.nodes[u].layer == "CLOUD":
                 self.opt_model.addConstr(
                     grb.quicksum(
-                        self.y_vars[v, u, s, r, d, rdash] * self.task_graph.edges[(s, d)].weight for v in self.set_U for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d]) if
-                        self.ecc.nodes[v].layer == "EDGE" and (
-                            v, u) in self.ecc.network_links) <= self.ecc.get_node_incoming_links_volume(u, "EDGE",
-                                                                                                        self.deadline),
-                    name="constraint_download_bandwidth_cloud_{0}".format(u)
+                        self.y_vars[v, u, s, r, d, rdash]
+                        * self.task_graph.edges[(s, d)].weight
+                        for v in self.set_U
+                        for s, d in self.task_graph.edges
+                        for r in range(self.set_R[s])
+                        for rdash in range(self.set_R[d])
+                        if self.ecc.nodes[v].layer == "EDGE"
+                        and (v, u) in self.ecc.network_links
+                    )
+                    <= self.ecc.get_node_incoming_links_volume(
+                        u, "EDGE", self.deadline
+                    ),
+                    name="constraint_download_bandwidth_cloud_{0}".format(u),
                 )
 
         # Constraint: node u must be active iff at least one task is mapped to it
@@ -238,13 +372,20 @@ class StrictOptimizer(Optimizer):
                                 self.opt_model.addConstr(
                                     self.z_vars[u] >= self.x_vars[u, i, j, k],
                                     name="constraint_active_one_{0}_{1}_{2}_{3}".format(
-                                        u, i, j, k)
+                                        u, i, j, k
+                                    ),
                                 )
             self.opt_model.addConstr(
-                self.z_vars[u] <= grb.quicksum(
-                    self.x_vars[j, r, u, i, k] for i in self.sets_I[u] for j in self.set_J for r in range(self.set_R[j]) for k in self.sets_K[u] if
-                    self.task_graph.tasks[j].workload > 0),
-                name="constraint_active_zero_{0}".format(u)
+                self.z_vars[u]
+                <= grb.quicksum(
+                    self.x_vars[j, r, u, i, k]
+                    for i in self.sets_I[u]
+                    for j in self.set_J
+                    for r in range(self.set_R[j])
+                    for k in self.sets_K[u]
+                    if self.task_graph.tasks[j].workload > 0
+                ),
+                name="constraint_active_zero_{0}".format(u),
             )
 
         for s, d in self.task_graph.edges:
@@ -255,34 +396,74 @@ class StrictOptimizer(Optimizer):
                             if (u, v) not in self.ecc.network_links and u != v:
                                 self.opt_model.addConstr(
                                     grb.quicksum(
-                                        self.x_vars[s, r, u, i, k] for i in self.sets_I[u] for k in self.sets_K[u]) + grb.quicksum(
-                                        self.x_vars[d, rdash, v, idash, kdash] for idash in self.sets_I[v] for kdash in
-                                        self.sets_K[v]) <= 1,
+                                        self.x_vars[s, r, u, i, k]
+                                        for i in self.sets_I[u]
+                                        for k in self.sets_K[u]
+                                    )
+                                    + grb.quicksum(
+                                        self.x_vars[d, rdash, v, idash, kdash]
+                                        for idash in self.sets_I[v]
+                                        for kdash in self.sets_K[v]
+                                    )
+                                    <= 1,
                                     name="constraint_no_edge_mapping_without_link_{0}_{1}_{2}_{3}_{4}_{5}".format(
-                                        u, v, s, r, d, rdash)
+                                        u, v, s, r, d, rdash
+                                    ),
                                 )
                         self.opt_model.addConstr(
                             grb.quicksum(
-                                self.x_vars[s, r, u, i, k] for i in self.sets_I[u] for k in self.sets_K[u]) + grb.quicksum(
-                                self.x_vars[d, rdash, u, idash, kdash] for idash in self.sets_I[u] for kdash in self.sets_K[u]) - 1 <=
-                            self.y_vars[u, u, s, r, d, rdash],
+                                self.x_vars[s, r, u, i, k]
+                                for i in self.sets_I[u]
+                                for k in self.sets_K[u]
+                            )
+                            + grb.quicksum(
+                                self.x_vars[d, rdash, u, idash, kdash]
+                                for idash in self.sets_I[u]
+                                for kdash in self.sets_K[u]
+                            )
+                            - 1
+                            <= self.y_vars[u, u, s, r, d, rdash],
                             name="constraint_same_node_edge_mapping_{0}_{1}_{2}_{3}_{4}_{5}".format(
-                                u, u, s, r, d, rdash)
+                                u, u, s, r, d, rdash
+                            ),
                         )
 
         # Objective function: energy
         objective = grb.quicksum(
-            self.ecc.nodes[u].get_base_power() * self.deadline * self.z_vars[u] for u in self.set_U)
+            self.ecc.nodes[u].get_base_power() * self.deadline * self.z_vars[u]
+            for u in self.set_U
+        )
         objective += grb.quicksum(
-            self.ecc.nodes[u].get_task_energy(i, self.task_graph.tasks[j].workload, self.task_graph.tasks[j].max_width,
-                                              self.task_graph.tasks[j].type, k) *
-            self.x_vars[j, r, u, i, k] for u in self.set_U for i in self.sets_I[u] for j in self.set_J for r in range(self.set_R[j]) for k in
-            self.sets_K[u])
+            self.ecc.nodes[u].get_task_energy(
+                i,
+                self.task_graph.tasks[j].workload,
+                self.task_graph.tasks[j].max_width,
+                self.task_graph.tasks[j].type,
+                k,
+            )
+            * self.x_vars[j, r, u, i, k]
+            for u in self.set_U
+            for i in self.sets_I[u]
+            for j in self.set_J
+            for r in range(self.set_R[j])
+            for k in self.sets_K[u]
+        )
         objective += grb.quicksum(
-            self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight) * self.y_vars[u, v, s, r, d, rdash] for u, v in
-            self.ecc.network_links for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d]))
+            self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
+            * self.y_vars[u, v, s, r, d, rdash]
+            for u, v in self.ecc.network_links
+            for s, d in self.task_graph.edges
+            for r in range(self.set_R[s])
+            for rdash in range(self.set_R[d])
+        )
         objective += grb.quicksum(
-            self.y_vars[u, v, s, r, d, rdash] * 100 for u in self.set_U for v in self.set_U for s, d in self.task_graph.edges for r in range(self.set_R[s]) for rdash in range(self.set_R[d]))
+            self.y_vars[u, v, s, r, d, rdash] * 100
+            for u in self.set_U
+            for v in self.set_U
+            for s, d in self.task_graph.edges
+            for r in range(self.set_R[s])
+            for rdash in range(self.set_R[d])
+        )
 
         self.opt_model.ModelSense = grb.GRB.MINIMIZE
         self.opt_model.setObjective(objective)
@@ -298,10 +479,7 @@ class StrictOptimizer(Optimizer):
         elif self.opt_model.SolCount > 0 and status != OPT_STATUS.TIMEOUT:
             status = OPT_STATUS.FEASIBLE
 
-        return {
-            "status": status,
-            "opt_time": optimization_time
-        }
+        return {"status": status, "opt_time": optimization_time}
 
     def get_results(self, status, opt_time):
         num_nodes = self.ecc.get_num_nodes()
@@ -312,75 +490,89 @@ class StrictOptimizer(Optimizer):
             if timeout:
                 is_feasible = self.check_required_constraint()
                 if not is_feasible:
-                    time_df = pd.DataFrame({
-                        "time": [opt_time],
-                        "status": [OPT_STATUS.TIMEOUT.value],
-                        "objective_value": [0.0]
-                    })
+                    time_df = pd.DataFrame(
+                        {
+                            "time": [opt_time],
+                            "status": [OPT_STATUS.TIMEOUT.value],
+                            "objective_value": [0.0],
+                        }
+                    )
                     return {
                         "status": OPT_STATUS.TIMEOUT,
                         "opt_time_df": time_df,
                     }
 
             opt_df = pd.DataFrame.from_dict(
-                self.x_vars, orient="index", columns=["variable_object"])
+                self.x_vars, orient="index", columns=["variable_object"]
+            )
             opt_df.index = pd.MultiIndex.from_tuples(
-                opt_df.index, names=["node", "group", "task", "frequency"])
+                opt_df.index, names=["node", "group", "task", "frequency"]
+            )
             opt_df.reset_index(inplace=True)
             opt_df["solution_value"] = opt_df["variable_object"].apply(
-                lambda item: item.X)
+                lambda item: item.X
+            )
             opt_df.drop(columns=["variable_object"], inplace=True)
             opt_df.sort_values(by=["task"], inplace=True)
 
             mapping_df = opt_df[opt_df.solution_value > 0.5]
 
             y_df = pd.DataFrame.from_dict(
-                self.y_vars, orient="index", columns=["variable_object"])
-            y_df.index = pd.MultiIndex.from_tuples(y_df.index,
-                                                   names=["link_source", "link_target", "edge_source", "edge_target"])
+                self.y_vars, orient="index", columns=["variable_object"]
+            )
+            y_df.index = pd.MultiIndex.from_tuples(
+                y_df.index,
+                names=["link_source", "link_target", "edge_source", "edge_target"],
+            )
             y_df.reset_index(inplace=True)
-            y_df["solution_value"] = y_df["variable_object"].apply(
-                lambda item: item.X)
+            y_df["solution_value"] = y_df["variable_object"].apply(lambda item: item.X)
             y_df.drop(columns=["variable_object"], inplace=True)
             y_df_exp = y_df[y_df.solution_value > 0.5]
 
             z_df = pd.DataFrame.from_dict(
-                self.z_vars, orient="index", columns=["variable_object"])
-            z_df["solution_value"] = z_df["variable_object"].apply(
-                lambda item: item.X)
+                self.z_vars, orient="index", columns=["variable_object"]
+            )
+            z_df["solution_value"] = z_df["variable_object"].apply(lambda item: item.X)
             z_df.drop(columns=["variable_object"], inplace=True)
 
-            active_nodes = z_df['solution_value'].tolist()
+            active_nodes = z_df["solution_value"].tolist()
             active_nodes = [int(i) for i in active_nodes]
             total_node_energy = 0.0
             nodes_base_energies = [0.0] * num_nodes
             for i in range(len(active_nodes)):
-                nodes_base_energies[i] = self.ecc.nodes[i].get_base_power(
-                ) * self.deadline * active_nodes[i]
+                nodes_base_energies[i] = (
+                    self.ecc.nodes[i].get_base_power() * self.deadline * active_nodes[i]
+                )
                 total_node_energy += nodes_base_energies[i]
 
-            node_mapping = mapping_df['node'].tolist()
-            group_mapping = mapping_df['group'].tolist()
-            assigned_freqs = mapping_df['frequency'].tolist()
+            node_mapping = mapping_df["node"].tolist()
+            group_mapping = mapping_df["group"].tolist()
+            assigned_freqs = mapping_df["frequency"].tolist()
             total_task_energy = 0.0
             for i in range(self.task_graph.num_tasks):
                 total_task_energy += self.ecc.nodes[node_mapping[i]].get_task_energy(
                     group_mapping[i],
-                    self.task_graph.tasks[i].workload, self.task_graph.tasks[i].max_width,
+                    self.task_graph.tasks[i].workload,
+                    self.task_graph.tasks[i].max_width,
                     self.task_graph.tasks[i].type,
-                    assigned_freqs[i])
+                    assigned_freqs[i],
+                )
 
-            comm_source_nodes = y_df_exp['link_source'].tolist()
-            comm_target_nodes = y_df_exp['link_target'].tolist()
-            comm_source_edges = y_df_exp['edge_source'].tolist()
-            comm_target_edges = y_df_exp['edge_target'].tolist()
+            comm_source_nodes = y_df_exp["link_source"].tolist()
+            comm_target_nodes = y_df_exp["link_target"].tolist()
+            comm_source_edges = y_df_exp["edge_source"].tolist()
+            comm_target_edges = y_df_exp["edge_target"].tolist()
             total_comm_energy = 0.0
             comm_node_energies = [0.0] * num_nodes
 
             for i in range(len(comm_source_nodes)):
-                consumed_energy = self.ecc.get_comm_energy(comm_source_nodes[i], comm_target_nodes[i],
-                                                           self.task_graph.edges[
-                                                               (comm_source_edges[i], comm_target_edges[i])].weight)
+                consumed_energy = self.ecc.get_comm_energy(
+                    comm_source_nodes[i],
+                    comm_target_nodes[i],
+                    self.task_graph.edges[
+                        (comm_source_edges[i], comm_target_edges[i])
+                    ].weight,
+                )
                 comm_node_energies[comm_source_nodes[i]] += consumed_energy / 2
                 comm_node_energies[comm_target_nodes[i]] += consumed_energy / 2
                 total_comm_energy += consumed_energy
@@ -389,23 +581,30 @@ class StrictOptimizer(Optimizer):
             task_energies = [0.0] * self.task_graph.num_tasks
             task_runtimes = [0.0] * self.task_graph.num_tasks
             for i in range(self.task_graph.num_tasks):
-                task_energy = self.ecc.nodes[node_mapping[i]].get_task_energy(group_mapping[i],
-                                                                              self.task_graph.tasks[i].workload,
-                                                                              self.task_graph.tasks[i].max_width,
-                                                                              self.task_graph.tasks[i].type,
-                                                                              assigned_freqs[i])
+                task_energy = self.ecc.nodes[node_mapping[i]].get_task_energy(
+                    group_mapping[i],
+                    self.task_graph.tasks[i].workload,
+                    self.task_graph.tasks[i].max_width,
+                    self.task_graph.tasks[i].type,
+                    assigned_freqs[i],
+                )
                 node_computational_energies[node_mapping[i]] += task_energy
                 task_energies[i] = task_energy
-                task_runtimes[i] = self.ecc.nodes[node_mapping[i]].get_task_runtime(group_mapping[i],
-                                                                                   self.task_graph.tasks[i].workload,
-                                                                                   self.task_graph.tasks[i].max_width,
-                                                                                   self.task_graph.tasks[i].type,
-                                                                                   assigned_freqs[i])
+                task_runtimes[i] = self.ecc.nodes[node_mapping[i]].get_task_runtime(
+                    group_mapping[i],
+                    self.task_graph.tasks[i].workload,
+                    self.task_graph.tasks[i].max_width,
+                    self.task_graph.tasks[i].type,
+                    assigned_freqs[i],
+                )
 
             node_energies = [0.0] * num_nodes
             for i in range(num_nodes):
-                node_energies[i] = node_computational_energies[i] + \
-                    nodes_base_energies[i] + comm_node_energies[i]
+                node_energies[i] = (
+                    node_computational_energies[i]
+                    + nodes_base_energies[i]
+                    + comm_node_energies[i]
+                )
 
             data = {
                 "node": range(len(node_computational_energies)),
@@ -413,7 +612,9 @@ class StrictOptimizer(Optimizer):
                 "base_power": nodes_base_energies,
                 "communication": comm_node_energies,
                 "overall": node_energies,
-                "power": [round(node_energies[i] / self.deadline, 3) for i in range(num_nodes)]
+                "power": [
+                    round(node_energies[i] / self.deadline, 3) for i in range(num_nodes)
+                ],
             }
             nodes_energy_df = pd.DataFrame(data)
 
@@ -422,57 +623,94 @@ class StrictOptimizer(Optimizer):
                 "communication": [total_comm_energy],
                 "computation": [total_task_energy],
                 "overall": [total_node_energy + total_task_energy + total_comm_energy],
-                "power": [round((total_node_energy + total_task_energy + total_comm_energy) / self.deadline, 3)]
+                "power": [
+                    round(
+                        (total_node_energy + total_task_energy + total_comm_energy)
+                        / self.deadline,
+                        3,
+                    )
+                ],
             }
 
             overall_energy_df = pd.DataFrame(overall_energy_data)
 
             task_mapping_output_df = pd.DataFrame(
-                columns=["node", "node_layer", "instance", "task", "task_name", "task_type", "group", "frequency",
-                         "energy", "execution_time"])
+                columns=[
+                    "node",
+                    "node_layer",
+                    "instance",
+                    "task",
+                    "task_name",
+                    "task_type",
+                    "group",
+                    "frequency",
+                    "energy",
+                    "execution_time",
+                ]
+            )
             for i in range(self.task_graph.num_tasks):
-                task_mapping_output_df.loc[i] = [node_mapping[i],
-                                                 self.ecc.nodes[node_mapping[i]].layer,
-                                                 self.task_graph.tasks[i].instance,
-                                                 i,
-                                                 self.task_graph.tasks[i].name,
-                                                 self.task_graph.tasks[i].type,
-                                                 group_mapping[i],
-                                                 assigned_freqs[i],
-                                                 task_energies[i],
-                                                 task_runtimes[i]
-                                                 ]
+                task_mapping_output_df.loc[i] = [
+                    node_mapping[i],
+                    self.ecc.nodes[node_mapping[i]].layer,
+                    self.task_graph.tasks[i].instance,
+                    i,
+                    self.task_graph.tasks[i].name,
+                    self.task_graph.tasks[i].type,
+                    group_mapping[i],
+                    assigned_freqs[i],
+                    task_energies[i],
+                    task_runtimes[i],
+                ]
 
             edge_mapping_output_df = pd.DataFrame(
-                columns=["src_node", "src_node_layer", "target_node", "target_node_layer", "src_task", "src_task_name",
-                         "src_task_type", "target_task", "target_task_name", "target_task_type"])
+                columns=[
+                    "src_node",
+                    "src_node_layer",
+                    "target_node",
+                    "target_node_layer",
+                    "src_task",
+                    "src_task_name",
+                    "src_task_type",
+                    "target_task",
+                    "target_task_name",
+                    "target_task_type",
+                ]
+            )
 
             for i in range(len(comm_source_nodes)):
-                edge_mapping_output_df.loc[i] = [comm_source_nodes[i],
-                                                 self.ecc.nodes[comm_source_nodes[i]].layer,
-                                                 comm_target_nodes[i],
-                                                 self.ecc.nodes[comm_target_nodes[i]].layer,
-                                                 comm_source_edges[i],
-                                                 self.task_graph.tasks[comm_source_edges[i]].name,
-                                                 self.task_graph.tasks[comm_source_edges[i]].type,
-                                                 comm_target_edges[i],
-                                                 self.task_graph.tasks[comm_target_edges[i]].name,
-                                                 self.task_graph.tasks[comm_target_edges[i]].type
-                                                 ]
+                edge_mapping_output_df.loc[i] = [
+                    comm_source_nodes[i],
+                    self.ecc.nodes[comm_source_nodes[i]].layer,
+                    comm_target_nodes[i],
+                    self.ecc.nodes[comm_target_nodes[i]].layer,
+                    comm_source_edges[i],
+                    self.task_graph.tasks[comm_source_edges[i]].name,
+                    self.task_graph.tasks[comm_source_edges[i]].type,
+                    comm_target_edges[i],
+                    self.task_graph.tasks[comm_target_edges[i]].name,
+                    self.task_graph.tasks[comm_target_edges[i]].type,
+                ]
 
-            time_df = pd.DataFrame({
-                "time": [opt_time],
-                "status": [status.value],
-                "objective_value": [self.opt_model.objVal],
-                "deadline": [self.deadline]
-            })
+            time_df = pd.DataFrame(
+                {
+                    "time": [opt_time],
+                    "status": [status.value],
+                    "objective_value": [self.opt_model.objVal],
+                    "deadline": [self.deadline],
+                }
+            )
 
             edges = self.task_graph.get_edges()
             edges_df = pd.DataFrame(edges, columns=["src", "dest", "weight"])
             arch_list = self.ecc.get_architecture()
-            architecture_df = pd.DataFrame(arch_list, columns=["node_src","node_src_layer","node_dest","node_dest_layer"])
+            architecture_df = pd.DataFrame(
+                arch_list,
+                columns=["node_src", "node_src_layer", "node_dest", "node_dest_layer"],
+            )
             core_info_list = self.ecc.get_core_info()
-            cores_df = pd.DataFrame(core_info_list, columns=["node", "frequencies", "cores"])
+            cores_df = pd.DataFrame(
+                core_info_list, columns=["node", "frequencies", "cores"]
+            )
 
             return {
                 "status": status,
@@ -486,16 +724,18 @@ class StrictOptimizer(Optimizer):
                 "opt_time_df": time_df,
                 "edges_df": edges_df,
                 "architecture_df": architecture_df,
-                "cores_df": cores_df
+                "cores_df": cores_df,
             }
 
         else:
-            time_df = pd.DataFrame({
-                "time": [opt_time],
-                "status": [OPT_STATUS.INFEASIBLE.value],
-                "objective_value": [0.0],
-                "deadline": [self.deadline]
-            })
+            time_df = pd.DataFrame(
+                {
+                    "time": [opt_time],
+                    "status": [OPT_STATUS.INFEASIBLE.value],
+                    "objective_value": [0.0],
+                    "deadline": [self.deadline],
+                }
+            )
             return {
                 "status": OPT_STATUS.INFEASIBLE,
                 "opt_time_df": time_df,

@@ -1,27 +1,51 @@
 from data.configs.optimizer_config import CONFIG
-from data.test_cases.SDE.same_arch.STRICT.small_env_baseline import config as strict_small_env_baseline
-from data.test_cases.SDE.same_arch.STRICT.medium_env_baseline import config as strict_medium_env_baseline
-from data.test_cases.SDE.same_arch.STRICT.large_env_baseline import config as strict_large_env_baseline
-from data.test_cases.SDE.same_arch.RELAXED.small_env_baseline import config as relaxed_small_env_baseline
-from data.test_cases.SDE.same_arch.RELAXED.medium_env_baseline import config as relaxed_medium_env_baseline
-from data.test_cases.SDE.same_arch.RELAXED.large_env_baseline import config as relaxed_large_env_baseline
-
-import time
-import sys
+from data.test_cases.SDE.same_arch.STRICT.small_env_baseline import (
+    config as strict_small_env_baseline,
+)
+from data.test_cases.SDE.same_arch.STRICT.medium_env_baseline import (
+    config as strict_medium_env_baseline,
+)
+from data.test_cases.SDE.same_arch.STRICT.large_env_baseline import (
+    config as strict_large_env_baseline,
+)
+from data.test_cases.SDE.same_arch.RELAXED.small_env_baseline import (
+    config as relaxed_small_env_baseline,
+)
+from data.test_cases.SDE.same_arch.RELAXED.medium_env_baseline import (
+    config as relaxed_medium_env_baseline,
+)
+from data.test_cases.SDE.same_arch.RELAXED.large_env_baseline import (
+    config as relaxed_large_env_baseline,
+)
 
 from src.runner import Runner
 
-if __name__ == "__main__":
-    if len(sys.argv) < 5:
-        print("Please specify env (STRICT|RELAXED), env size (LARGE|MEDIUM|SMALL), deadline (LOOSE|MODERATE|TIGHT), and method (ILP|SAST)!")
-        sys.exit(1)
+import time
+import sys
+import argparse
 
-    env = sys.argv[1]
-    env_size = sys.argv[2]
-    deadline = sys.argv[3]
-    method = sys.argv[4]
 
-    configs = {
+def parse_arguments():
+    parser = argparse.ArgumentParser(
+        description="Run SDE experiments with specified configuration parameters."
+    )
+    parser.add_argument(
+        "env_type", choices=["STRICT", "RELAXED"], help="Environment type"
+    )
+    parser.add_argument(
+        "env_size", choices=["LARGE", "MEDIUM", "SMALL"], help="Environment size"
+    )
+    parser.add_argument(
+        "deadline",
+        choices=["LOOSE", "MODERATE", "TIGHT"],
+        help="Deadline constraint type",
+    )
+    parser.add_argument("method", choices=["ILP", "SAST"], help="Optimization method")
+    return parser.parse_args()
+
+
+def load_test_case(env_type, env_size, deadline, method):
+    test_cases = {
         "STRICT": {
             "LARGE": strict_large_env_baseline,
             "MEDIUM": strict_medium_env_baseline,
@@ -31,29 +55,47 @@ if __name__ == "__main__":
             "LARGE": relaxed_large_env_baseline,
             "MEDIUM": relaxed_medium_env_baseline,
             "SMALL": relaxed_small_env_baseline,
-        }
+        },
     }
+
+    test_case = test_cases[env_type][env_size]
+    test_case.deadline = deadline
+    test_case.method = method
+
+    return test_case
+
+
+def parse_run_config(run_config):
+    timestamp = int(time.time())
+    run_config["output_dir"] = run_config["output_dir"].format(
+        TIME=str(timestamp),
+        DEADLINE=run_config["deadline"],
+        ENV_TYPE=run_config["env_type"],
+        METHOD=run_config["method"],
+        METHOD_TYPE=run_config["method_type"],
+    )
+    return run_config
+
+
+if __name__ == "__main__":
+    args = parse_arguments()
+    env_type = args.env_type
+    env_size = args.env_size
+    deadline = args.deadline
+    method = args.method
 
     timestamp = int(time.time())
 
-    config = configs[env][env_size]
-    config.deadline = deadline
-    config.method = method
+    test_case = load_test_case(env_type, env_size, deadline, method)
 
     preset_deadlines = {}
-    for run_config in config.run_configs:
-        run_config["output_dir"] = run_config["output_dir"].format(TIME=str(timestamp),
-                                                                   DEADLINE_TYPE="CONST",
-                                                                   DEADLINE=run_config["deadline"],
-                                                                   ENV=run_config["env"],
-                                                                   METHOD=run_config["method"],
-                                                                   METHOD_TYPE=run_config["method_type"])
-        if run_config["base_run_config"] == run_config["id"]:
-            preset_deadline = 0.0
-        else:
-            preset_deadline = preset_deadlines[run_config["base_run_config"]]
-        runner = Runner(CONFIG, run_config["env"], run_config["deadline"], run_config["deadline_type"])
+    for run_config in test_case.run_configs:
+        run_config = parse_run_config(run_config)
+        
+        runner = Runner(
+            CONFIG,
+            run_config["env_type"],
+            run_config["deadline"]
+        )
         runner.initialize_sys_arch(run_config["sys_arch"])
-        deadlines = runner.run(run_config, preset_deadline=preset_deadline)
-        if run_config["base_run_config"] == run_config["id"]:
-            preset_deadlines[run_config["id"]] = deadlines["deadlines"][0]
+        runner.run(run_config, preset_deadline=0.0)

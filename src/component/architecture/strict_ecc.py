@@ -152,3 +152,6 @@ class StrictECC:
         for node in self.nodes:
             frequency_levels.append((node.id, len(node.frequencies), node.cores))
         return frequency_levels
+
+    def get_nodes_by_status(self, status):
+        return [node.id for node in self.nodes if node.status == status]
