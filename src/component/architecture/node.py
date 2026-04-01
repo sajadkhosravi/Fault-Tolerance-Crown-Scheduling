@@ -1,4 +1,4 @@
-from node_status import Status as NodeStatus
+from .node_status import Status as NodeStatus
 import math
 
 class Node:

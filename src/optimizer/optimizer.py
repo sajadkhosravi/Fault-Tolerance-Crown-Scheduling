@@ -47,20 +47,26 @@ class Optimizer:
         device_cores = self.ecc.nodes_spec["DEVICE"]["cores"]
         cloud_cores = self.ecc.nodes_spec["CLOUD"]["cores"]
         total_workload = self.task_graph.get_total_workload()
-        lower_bound = total_workload / (cloud_cores * self.ecc.nodes_spec["CLOUD"]["frequencies"][-1])
-        upper_target = total_workload / (device_cores * self.ecc.nodes_spec["DEVICE"]["frequencies"][0])
+        lower_bound = total_workload / \
+            (cloud_cores * self.ecc.nodes_spec["CLOUD"]["frequencies"][-1])
+        upper_target = total_workload / \
+            (device_cores * self.ecc.nodes_spec["DEVICE"]["frequencies"][0])
         computation_deadline = (lower_bound + upper_target) / 2
 
         # STEP2: Calculate required time for communication all input data between devices and cloud.
         total_data = self.task_graph.get_total_data()
-        min_bandwidth = min(self.ecc.bandwidth_device_to_edge, self.ecc.bandwidth_edge_to_cloud)
-        max_bandwidth = max(self.ecc.bandwidth_device_to_edge, self.ecc.bandwidth_edge_to_cloud)
+        min_bandwidth = min(self.ecc.bandwidth_device_to_edge,
+                            self.ecc.bandwidth_edge_to_cloud)
+        max_bandwidth = max(self.ecc.bandwidth_device_to_edge,
+                            self.ecc.bandwidth_edge_to_cloud)
         min_communication_duration = total_data / (max_bandwidth / 8)
         max_communication_duration = total_data / (min_bandwidth / 8)
-        communication_deadline = (min_communication_duration + max_communication_duration) / 2
+        communication_deadline = (
+            min_communication_duration + max_communication_duration) / 2
 
         # STEP3: Consider max between STEP1 and STEP2 as deadline.
-        self.deadline = max(computation_deadline, communication_deadline) * coeff * symmetric_level
+        self.deadline = max(computation_deadline,
+                            communication_deadline) * coeff * symmetric_level
 
         return self.deadline
 
@@ -88,6 +94,25 @@ class Optimizer:
 
         return True
 
+    def get_system_info(self):
+        edges = self.task_graph.get_edges()
+        edges_df = pd.DataFrame(edges, columns=["src", "dest", "weight"])
+        arch_list = self.ecc.get_architecture()
+        architecture_df = pd.DataFrame(
+            arch_list,
+            columns=["node_src", "node_src_layer",
+                     "node_dest", "node_dest_layer"],
+        )
+        core_info_list = self.ecc.get_core_info()
+        nodes_df = pd.DataFrame(
+            core_info_list, columns=["node", "frequencies", "cores"]
+        )
+        return {
+            "edges_df": edges_df,
+            "architecture_df": architecture_df,
+            "nodes_df": nodes_df
+        }
+
     def get_results(self, status, opt_time):
         return {}
 
@@ -96,12 +121,14 @@ class Optimizer:
             os.makedirs(output_path)
         for key in result:
             if key.endswith("_df"):
-                result[key].to_csv(os.path.join(output_path, key[:-3] + ".csv"), index=False)
+                result[key].to_csv(os.path.join(
+                    output_path, key[:-3] + ".csv"), index=False)
 
     def get_symmetric_node_id(self, node, level):
         n_id = node.id
         if node.layer == "DEVICE":
-            n_id = node.id + (level * len(self.ecc.get_node_ids_by_layer("EDGE")))
+            n_id = node.id + \
+                (level * len(self.ecc.get_node_ids_by_layer("EDGE")))
 
         return n_id
 
@@ -132,11 +159,16 @@ class Optimizer:
                 row = result["nodes_energy_df"].iloc[i]
                 if row["node"] == cloud_id:
                     result["nodes_energy_df"].loc[i] = [int(self.get_symmetric_node_id(cloud, level)),
-                                                        row["computation"] * level,
+                                                        row["computation"] *
+                                                        level,
                                                         row["base_power"],
-                                                        row["communication"] * level,
-                                                        row["computation"] * level + row["base_power"] + row["communication"] * level,
-                                                        round((row["computation"] * level + row["base_power"] + row["communication"] * level) / self.deadline, 3)
+                                                        row["communication"] *
+                                                        level,
+                                                        row["computation"] * level + row["base_power"] +
+                                                        row["communication"] *
+                                                        level,
+                                                        round(
+                                                            (row["computation"] * level + row["base_power"] + row["communication"] * level) / self.deadline, 3)
                                                         ]
 
                 else:
@@ -149,19 +181,22 @@ class Optimizer:
                             row["overall"],
                             row["power"]
                         ]
-                    result["nodes_energy_df"].loc[i, "node"] = self.get_symmetric_node_id(self.ecc.nodes[int(row["node"])], level)
+                    result["nodes_energy_df"].loc[i, "node"] = self.get_symmetric_node_id(
+                        self.ecc.nodes[int(row["node"])], level)
 
-            result["nodes_energy_df"]["node"] = result["nodes_energy_df"]["node"].astype(int)
+            result["nodes_energy_df"]["node"] = result["nodes_energy_df"]["node"].astype(
+                int)
             result["nodes_energy_df"].sort_values(by=["node"], inplace=True)
-
-
 
             overall_data = result["overall_energy_df"].iloc[0]
             result["overall_energy_df"].loc[0] = [
-                overall_data["base_power"] * level - (level - 1) * cloud.get_base_power() * self.deadline,
+                overall_data["base_power"] * level -
+                (level - 1) * cloud.get_base_power() * self.deadline,
                 overall_data["communication"] * level,
                 overall_data["computation"] * level,
-                overall_data["overall"] * level - (level - 1) * cloud.get_base_power() * self.deadline,
-                round((overall_data["overall"] * level)/self.deadline - (level - 1) * cloud.get_base_power(), 3)
+                overall_data["overall"] * level -
+                (level - 1) * cloud.get_base_power() * self.deadline,
+                round((overall_data["overall"] * level)/self.deadline -
+                      (level - 1) * cloud.get_base_power(), 3)
             ]
         return result

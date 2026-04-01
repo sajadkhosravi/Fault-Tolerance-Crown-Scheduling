@@ -40,7 +40,8 @@ def parse_arguments():
         choices=["LOOSE", "MODERATE", "TIGHT"],
         help="Deadline constraint type",
     )
-    parser.add_argument("method", choices=["ILP", "SAST"], help="Optimization method")
+    parser.add_argument("method", choices=[
+                        "ILP", "SAST"], help="Optimization method")
     return parser.parse_args()
 
 
@@ -67,12 +68,12 @@ def load_test_case(env_type, env_size, deadline, method):
 
 def parse_run_config(run_config):
     timestamp = int(time.time())
-    run_config["output_dir"] = run_config["output_dir"].format(
+    run_config["optimizer_configs"]["output_dir"] = run_config["optimizer_configs"]["output_dir"].format(
         TIME=str(timestamp),
-        DEADLINE=run_config["deadline"],
-        ENV_TYPE=run_config["env_type"],
-        METHOD=run_config["method"],
-        METHOD_TYPE=run_config["method_type"],
+        DEADLINE=run_config["optimizer_configs"]["deadline"],
+        ENV_TYPE=run_config["sys_arch"]["env_type"],
+        METHOD=run_config["optimizer_configs"]["method"],
+        METHOD_TYPE=run_config["optimizer_configs"]["method_type"],
     )
     return run_config
 
@@ -89,13 +90,12 @@ if __name__ == "__main__":
     test_case = load_test_case(env_type, env_size, deadline, method)
 
     preset_deadlines = {}
-    for run_config in test_case.run_configs:
-        run_config = parse_run_config(run_config)
-        
-        runner = Runner(
-            CONFIG,
-            run_config["env_type"],
-            run_config["deadline"]
-        )
-        runner.initialize_sys_arch(run_config["sys_arch"])
-        runner.run(run_config, preset_deadline=0.0)
+    run_config = parse_run_config(test_case.run_configs)
+
+    runner = Runner(
+        CONFIG,
+        run_config["sys_arch"]["env_type"],
+        run_config["optimizer_configs"]["deadline"]
+    )
+    runner.initialize_sys_arch(run_config["sys_arch"])
+    runner.run(run_config, preset_deadline=0.0)

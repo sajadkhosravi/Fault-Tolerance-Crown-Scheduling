@@ -49,7 +49,7 @@ class Runner:
         self.ecc.add_multiple_links(self.init_sys_arch["links"])
 
     def extract_run_config(self, run_conf):
-        preserve_mapping_level = run_conf.get("preserve_mapping_level", "DISABLED").upper()
+        preserve_mapping_level = run_conf["optimizer_configs"].get("preserve_mapping_level", "DISABLED").upper()
         level_mapping = {attr.name: attr for attr in PreserveMappingLevel}
         preserve_mapping_level = level_mapping.get(
             preserve_mapping_level, PreserveMappingLevel.DISABLED
@@ -57,10 +57,10 @@ class Runner:
         
         return {
             "steps": run_conf["steps"],
-            "method": run_conf["method"],
-            "method_type": run_conf["method_type"],
+            "method": run_conf["optimizer_configs"]["method"],
+            "method_type": run_conf["optimizer_configs"]["method_type"],
             "preserve_mapping_level": preserve_mapping_level,
-            "backup": max(run_conf.get("backup", 0), 0),
+            "backup": max(run_conf["optimizer_configs"].get("backup", 0), 0),
         }
 
     def parse_task_graph(self, task_graph):
@@ -78,8 +78,10 @@ class Runner:
                     self.ecc.nodes[node_id].status = NodeStatus.FAILED
 
     def parse_step(self, step):
-        self.parse_task_graph(step["task_graph"])
-        self.parse_sys_arch(step["sys_arch"])
+        if "task_graph" in step:
+            self.parse_task_graph(step["task_graph"])
+        if "sys_arch" in step:
+            self.parse_sys_arch(step["sys_arch"])
 
     def get_optimizer(self, method, method_type):
         optimizers = {

@@ -48,6 +48,8 @@ class Config:
                 "method": self.method,
                 "deadline": self.deadline,
                 "output_dir": self.output_dir,
+                "backup": 1,
+                "preserve_mapping_level": "NODE",
             },
             "steps": [
                 {
