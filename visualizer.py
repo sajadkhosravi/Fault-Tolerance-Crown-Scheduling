@@ -59,7 +59,6 @@ print(f"Found {len(step_folders)} step folders. Processing...")
 
 for step_dir in step_folders:
     try:
-        # 1. Load data for the current step
         arch_df = pd.read_csv(os.path.join(step_dir, 'architecture.csv'))
         mapping_df = pd.read_csv(os.path.join(step_dir, 'edge_mapping_output.csv'))
         status_df = pd.read_csv(os.path.join(step_dir, 'node_status.csv'))
@@ -68,7 +67,10 @@ for step_dir in step_folders:
         opt_time_df = pd.read_csv(os.path.join(step_dir, 'opt_time.csv'))
         overall_energy_df = pd.read_csv(os.path.join(step_dir, 'overall_energy.csv'))
         edges_df = pd.read_csv(os.path.join(step_dir, 'edges.csv'))
+        
+        # UPDATED: Reading from cores.csv instead of dvfs.csv
         cores_df = pd.read_csv(os.path.join(step_dir, 'cores.csv'))
+        
         try:
             task_info_df = pd.read_csv(os.path.join(step_dir, 'task_mapping_output.csv'))
         except Exception:
@@ -82,7 +84,6 @@ for step_dir in step_folders:
     dvfs_dict = cores_df.set_index('node')[freq_col].to_dict()
     cores_dict = cores_df.set_index('node')['cores'].to_dict() if 'cores' in cores_df.columns else {}
 
-    # --- Extract Global Summary Stats ---
     opt_stats = opt_time_df.iloc[0].to_dict() if not opt_time_df.empty else {}
     overall_energy_stats = overall_energy_df.iloc[0].to_dict() if not overall_energy_df.empty else {}
 
@@ -98,7 +99,6 @@ for step_dir in step_folders:
         'base_power': overall_energy_stats.get('base_power', 0)
     }
 
-    # --- Process Task Mappings ---
     mapped_tasks = task_mapping_df[task_mapping_df['solution_value'] == 1.0].copy()
     
     if not task_info_df.empty:
@@ -126,7 +126,6 @@ for step_dir in step_folders:
         if step_num > 0:
             failed_node_indicator = str(step_num)
 
-    # --- Process Node Energy & Status ---
     energy_dict = energy_df.set_index('node')[['computation', 'base_power', 'communication', 'overall', 'power']].to_dict('index')
     status_dict = {i: row['solution_value'] for i, row in status_df.iterrows()}
 
@@ -134,7 +133,6 @@ for step_dir in step_folders:
     layer_colors_active = {'CLOUD': '#b2ebf2', 'EDGE': '#fff59d', 'DEVICE': '#c8e6c9'}
     layer_borders_active = {'CLOUD': '#00acc1', 'EDGE': '#fbc02d', 'DEVICE': '#43a047'}
 
-    # --- Perfectly Calculate X/Y Coordinates per Layer ---
     unique_nodes = {}
     for _, row in arch_df.iterrows():
         unique_nodes[int(row['node_src'])] = row['node_src_layer']
@@ -160,7 +158,6 @@ for step_dir in step_folders:
                 'y': layer_y_coords[layer]
             }
 
-    # --- Build Architecture Nodes List ---
     arch_nodes_dict = {}
     for node_id, layer in unique_nodes.items():
         is_active = status_dict.get(node_id, 0.0) > 0.5
@@ -224,7 +221,6 @@ for step_dir in step_folders:
         }
     arch_nodes_list = list(arch_nodes_dict.values())
 
-    # --- Build Architecture Links ---
     edge_weights = {(int(row['src']), int(row['dest'])): float(row['weight']) for _, row in edges_df.iterrows()}
     
     active_edges_info = {}
@@ -280,7 +276,6 @@ for step_dir in step_folders:
             'communications': info_list
         })
 
-    # --- Build Task Graph (DAG) ---
     unique_tasks = set(edges_df['src']).union(set(edges_df['dest']))
     task_nodes_list = [{'id': int(t), 'label': str(t), 'shape': 'circle', 'color': {'background': '#e3f2fd', 'border': '#90caf9'}} for t in unique_tasks]
     
@@ -290,7 +285,6 @@ for step_dir in step_folders:
         'color': {'color': '#90caf9'}, 'width': max(1, min(row['weight'] * 0.1, 5))
     } for _, row in edges_df.iterrows()]
 
-    # 5. Store all processed data for this step
     step_name = os.path.basename(step_dir)
     all_steps_data[step_name] = {
         'arch_nodes': arch_nodes_list,
@@ -330,12 +324,11 @@ p.subtitle { text-align: center; color: #64748b; margin-top: 0; margin-bottom: 2
 .dashboard-card { background: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; display: flex; overflow: hidden; }
 
 .summary-card { flex-direction: column; width: 280px; flex-shrink: 0; padding: 16px 20px; }
-.controls-card { flex: 1; flex-direction: column; justify-content: center; } 
+.controls-card { flex: 1; flex-direction: column; justify-content: center; padding: 16px 0; } 
 .legends-card { flex-direction: row; flex-shrink: 0; }
 
-.control-section { width: 100%; padding: 16px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.control-section:first-child { border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; }
-.control-section:last-child { padding-top: 16px; }
+.control-section { width: 100%; padding: 0 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.control-section:first-child { border-bottom: 1px dashed #e2e8f0; padding-bottom: 16px; margin-bottom: 16px; }
 
 .legend-section { padding: 16px 20px; display: flex; flex-direction: column; justify-content: flex-start; }
 .legend-section:first-child { border-right: 1px solid #e2e8f0; }
@@ -343,10 +336,41 @@ p.subtitle { text-align: center; color: #64748b; margin-top: 0; margin-bottom: 2
 .section-heading { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px 0; width: 100%; text-align: left; }
 .control-section .section-heading { text-align: center; }
 
-#step-controls { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 0; }
-.step-btn { padding: 8px 20px; font-size: 14px; cursor: pointer; border-radius: 20px; border: 1px solid #e2e8f0; background-color: transparent; color: #64748b; font-weight: 600; transition: all 0.2s ease; }
-.step-btn:hover { background-color: #f1f5f9; color: #0f172a; }
-.step-btn.active { background: #3b82f6; border-color: #3b82f6; color: #ffffff; box-shadow: 0 2px 4px rgba(59,130,246,0.3); }
+/* --- SYSTEM MANAGER NODE INJECTION PANEL --- */
+#edge-node-controls { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; }
+
+.node-control-item { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; background: linear-gradient(to bottom, #ffffff, #f8fafc); box-shadow: 0 2px 4px rgba(0,0,0,0.02); transition: all 0.3s ease; position: relative; overflow: hidden; min-width: 140px; }
+.node-control-item:hover { transform: translateY(-2px); box-shadow: 0 6px 12px -2px rgba(0,0,0,0.05); border-color: #cbd5e1; }
+.node-control-item.failed-state { background: linear-gradient(to bottom, #fff1f2, #ffe4e6); border-color: #fda4af; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.1); }
+
+.node-info-wrapper { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; width: 100%; justify-content: center; }
+.node-id-badge { color: #334155; font-family: 'Inter', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.5px; }
+.node-control-item.failed-state .node-id-badge { color: #be123c; }
+
+.status-indicator { display: flex; align-items: center; justify-content: center; padding: 4px 8px; border-radius: 12px; background: #d1fae5; color: #047857; font-size: 10px; font-weight: 700; gap: 4px; text-transform: uppercase; }
+.node-control-item.failed-state .status-indicator { background: #ffe4e6; color: #be123c; }
+
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 4px #10b981; }
+.node-control-item.failed-state .status-dot { background: #e11d48; box-shadow: 0 0 6px #e11d48; animation: pulse 1.5s infinite; }
+
+.sys-btn { width: 100%; padding: 8px; font-size: 11px; font-weight: 700; border-radius: 8px; cursor: pointer; text-transform: uppercase; border: 1px solid transparent; transition: all 0.2s; letter-spacing: 0.5px; }
+.trigger-fail-btn { background: #ffffff; color: #64748b; border-color: #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.trigger-fail-btn:hover { background: #fef2f2; color: #e11d48; border-color: #fecdd3; }
+.node-control-item.failed-state .trigger-fail-btn { background: #e11d48; color: #ffffff; border-color: #e11d48; opacity: 0.8; pointer-events: none; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+
+.restore-all-wrapper { width: 100%; display: flex; justify-content: center; margin-top: 20px; }
+.restore-all-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 24px; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; border-radius: 24px; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.3), 0 2px 4px -1px rgba(16, 185, 129, 0.2); text-transform: uppercase; letter-spacing: 0.5px; }
+.restore-all-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 8px -1px rgba(16, 185, 129, 0.4), 0 4px 6px -1px rgba(16, 185, 129, 0.3); background: linear-gradient(135deg, #059669, #047857); }
+.restore-all-btn:active { transform: translateY(1px); box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3); }
+
+@keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.7); }
+    70% { box-shadow: 0 0 0 6px rgba(225, 29, 72, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+}
+
+/* Original popup style step-btn for list/crown toggles */
+.step-btn { padding: 6px 12px; font-size: 13px; cursor: pointer; border-radius: 20px; border: 1px solid transparent; transition: all 0.2s ease; font-weight: 600; }
 
 #view-toggles { display: flex; justify-content: center; gap: 20px; margin: 0; align-items: center; }
 .toggle-control { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #475569; font-weight: 600; cursor: pointer; user-select: none; }
@@ -390,7 +414,7 @@ h3.section-title { margin: 0; color: #0f172a; font-size: 18px; font-weight: 600;
 .crown-container { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; width: 100%; overflow-x: auto; padding-bottom: 10px; }
 .crown-level { display: flex; justify-content: center; gap: 4px; min-width: max-content; align-items: stretch; }
 .crown-group { flex: 1; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px; background: rgba(0,0,0,0.03); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 40px; }
-.crown-group-title { font-size: 11px; color: #475569; font-weight: 800; width: 100%; text-align: center; margin-bottom: 2px; line-height: 1.2; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; }
+.crown-group-title { font-size: 11px; color: #475569; font-weight: 800; width: 100%; text-align: center; margin-bottom: 4px; line-height: 1.2; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; }
 
 .crown-tasks-wrapper { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
 .crown-task { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 3px; font-weight: 600; text-align: center; width: 100%; box-shadow: 0 1px 2px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.4); position: relative; cursor: pointer; overflow: visible; flex-shrink: 0; box-sizing: border-box; transition: all 0.3s ease;}
@@ -412,7 +436,7 @@ h3.section-title { margin: 0; color: #0f172a; font-size: 18px; font-weight: 600;
 @media (max-width: 1300px) {
     .dashboard-header { flex-direction: column; gap: 15px; }
     .summary-card, .controls-card, .legends-card { width: 100%; flex-direction: row; }
-    .controls-card { flex-direction: column; }
+    .controls-card { flex-direction: column; padding: 16px 0; }
     #main-container { flex-direction: column; height: auto; min-height: auto; }
     #arch-container-wrapper { width: 100%; height: 650px; }
     #task-container-wrapper { width: 100%; height: 450px; }
@@ -435,6 +459,7 @@ stepNames.sort((a, b) => {
 window.currentNodeId = null;
 window.isExecutionTimeView = false;
 window.currentViewMode = 'crown'; 
+window.currentStepLoaded = null;
 
 var arch_nodes = new vis.DataSet();
 var arch_edges = new vis.DataSet();
@@ -504,10 +529,112 @@ window.updateViews = function() {
     }, 50);
 };
 
+// INITIALIZE SYSTEM MANAGER CONTROL PANEL (EDGE NODES ONLY)
+window.initControlPanel = function() {
+    let baseStep = stepNames.find(s => {
+        let m = s.match(/\d+/);
+        return m && parseInt(m[0]) === 0;
+    }) || stepNames[0];
+    
+    let baseData = stepsData[baseStep];
+    let edgeNodeIds = [];
+    
+    if (baseData && baseData.arch_nodes) {
+        baseData.arch_nodes.forEach(n => {
+            if(n.label.includes('[EDGE]')) {
+                edgeNodeIds.push(n.id);
+            }
+        });
+    }
+    
+    let controlsHtml = '<div id="edge-node-controls">';
+    edgeNodeIds.sort((a, b) => a - b).forEach(nodeId => {
+        let stepForNode = stepNames.find(s => {
+            let m = s.match(/\d+/);
+            return m && parseInt(m[0]) === nodeId;
+        });
+        
+        if (stepForNode) {
+            controlsHtml += `
+                <div class="node-control-item" id="control-item-${nodeId}">
+                    <div class="node-info-wrapper">
+                        <div class="node-id-badge">EDGE-${nodeId}</div>
+                    </div>
+                    <div class="status-indicator" id="status-ind-${nodeId}">
+                        <div class="status-dot"></div> <span id="status-text-${nodeId}">Healthy</span>
+                    </div>
+                    <button class="sys-btn trigger-fail-btn" id="btn-fail-${nodeId}" onclick="loadStep('${stepForNode}')" style="margin-top: 12px;">
+                        Inject Fault
+                    </button>
+                </div>
+            `;
+        }
+    });
+    controlsHtml += '</div>';
+    
+    if (edgeNodeIds.length === 0) {
+        controlsHtml = '<div style="color: #94a3b8; font-size: 13px; padding: 15px; text-align: center; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1;">No Edge Node scenarios available.</div>';
+    } else {
+        let faultFreeStep = stepNames.find(s => {
+            let m = s.match(/\d+/);
+            return m && parseInt(m[0]) === 0;
+        });
+        if (faultFreeStep) {
+            controlsHtml += `
+                <div class="restore-all-wrapper">
+                    <button class="restore-all-btn" onclick="loadStep('${faultFreeStep}')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                        Restore System (Fault-Free)
+                    </button>
+                </div>
+            `;
+        }
+    }
+    
+    document.getElementById('step-controls').innerHTML = controlsHtml;
+};
+
 window.loadStep = function(stepName) {
-    document.querySelectorAll('.step-btn').forEach(btn => btn.classList.remove('active'));
-    document.getElementById('btn-' + stepName).classList.add('active');
-    document.getElementById('current-step-title').innerText = "Physical Architecture (" + stepName + ")";
+    window.currentStepLoaded = stepName;
+    
+    let numMatch = stepName.match(/\d+/);
+    let num = numMatch ? parseInt(numMatch[0]) : 0;
+    
+    // Reset all to healthy state in the manager
+    document.querySelectorAll('.node-control-item').forEach(item => {
+        item.classList.remove('failed-state');
+        let nodeId = item.id.replace('control-item-', '');
+        let btn = document.getElementById('btn-fail-' + nodeId);
+        let txt = document.getElementById('status-text-' + nodeId);
+        if(btn) {
+            btn.innerText = 'Inject Fault';
+            btn.disabled = false;
+        }
+        if(txt) {
+            txt.innerText = 'Healthy';
+        }
+    });
+    
+    // Apply failed state styling
+    if (num !== 0) {
+        let activeItem = document.getElementById('control-item-' + num);
+        if (activeItem) {
+            activeItem.classList.add('failed-state');
+            let btn = document.getElementById('btn-fail-' + num);
+            let txt = document.getElementById('status-text-' + num);
+            if(btn) {
+                btn.innerText = 'System Failed';
+                btn.disabled = true;
+            }
+            if(txt) {
+                txt.innerText = 'Offline';
+            }
+        }
+    }
+    
+    let titleContext = num === 0 ? "Fault-Free" : "Node " + num + " Failed";
+    document.getElementById('current-step-title').innerText = "Physical Architecture (" + titleContext + ")";
+    
     document.getElementById('info-panel').style.display = 'none';
     window.hideGlobalTooltip();
     window.currentNodeId = null;
@@ -538,16 +665,6 @@ window.loadStep = function(stepName) {
     document.getElementById('summary-content').innerHTML = summaryHtml;
 };
 
-var controlsDiv = document.getElementById('step-controls');
-stepNames.forEach(step => {
-    let btn = document.createElement('button');
-    btn.innerText = step;
-    btn.id = 'btn-' + step;
-    btn.className = 'step-btn';
-    btn.onclick = () => loadStep(step);
-    controlsDiv.appendChild(btn);
-});
-
 window.renderNodeDetails = function(nodeId) {
     var panel = document.getElementById('info-panel');
     var content = document.getElementById('info-content');
@@ -560,7 +677,7 @@ window.renderNodeDetails = function(nodeId) {
     var maxFreq = clickedNode.max_freq || 1;
     var totalCores = clickedNode.cores || 1;
     
-    var activeStepData = stepsData[document.querySelector('.step-btn.active').innerText];
+    var activeStepData = stepsData[window.currentStepLoaded];
     var deadline = parseFloat(activeStepData.summary.deadline) || 1.0;
     
     var isProportional = window.isExecutionTimeView === true;
@@ -595,7 +712,7 @@ window.renderNodeDetails = function(nodeId) {
                     <span class="slider"></span>
                     Execution Time
                 </label>
-                <button id="crown-btn" class="step-btn" style="padding: 6px 10px; font-size: 13px; margin: 0; background: #3b82f6; color: white;" onclick="toggleCrownView()">List View</button>
+                <button id="crown-btn" class="step-btn" style="padding: 6px 10px; font-size: 13px; margin: 0; background: #3b82f6; color: white; border-color: #3b82f6;" onclick="toggleCrownView()">List View</button>
             </div>
         </div>
     `;
@@ -693,7 +810,7 @@ window.renderNodeDetails = function(nodeId) {
                         taskStyle = "flex: 1; min-height: 35px; padding: 4px;";
                     }
                     
-                    let hoverText = "<strong>Task:</strong> " + t.task + "<br><strong>Name:</strong> " + (t.task_name || 'UNKNOWN') + "<br><strong>Type:</strong> " + (t.task_type || 'UNKNOWN') + "<br><strong>Group:</strong> " + t.group + "<br><strong>Freq:</strong> " + t.frequency + "Hz<br><strong>Exec:</strong> " + execTime.toFixed(4) + "s (" + execRatio + "%)";
+                    let hoverText = "<strong>Task:</strong> " + t.task + "<br><strong>Name:</strong> " + (t.task_name || 'UNKNOWN') + "<br><strong>Type:</strong> " + (t.task_type || 'UNKNOWN') + "<br><strong>Group:</strong> " + t.group + "<br><strong>Freq:</strong> " + t.frequency + "<br><strong>Exec:</strong> " + execTime.toFixed(4) + "s (" + execRatio + "%)";
                     let safeHoverText = hoverText.replace(/'/g, "&apos;").replace(/"/g, "&quot;");
                     
                     html += "<div class='crown-task' style='background-color: " + bgColor + "; color: " + textColor + "; " + taskStyle + "' onmousemove='window.showGlobalTooltip(event, \"" + safeHoverText + "\")' onmouseleave='window.hideGlobalTooltip()'>";
@@ -725,11 +842,13 @@ window.renderNodeDetails = function(nodeId) {
         document.getElementById('crown-view-content').style.display = 'none';
         document.getElementById('crown-btn').innerHTML = 'Crown View';
         document.getElementById('crown-btn').style.background = '#eab308';
+        document.getElementById('crown-btn').style.borderColor = '#eab308';
     } else {
         document.getElementById('list-view-content').style.display = 'none';
         document.getElementById('crown-view-content').style.display = 'block';
         document.getElementById('crown-btn').innerHTML = 'List View';
         document.getElementById('crown-btn').style.background = '#3b82f6';
+        document.getElementById('crown-btn').style.borderColor = '#3b82f6';
     }
 };
 
@@ -833,8 +952,14 @@ arch_network.on("click", function (params) {
     }
 });
 
+// START
 if(stepNames.length > 0) {
-    loadStep(stepNames[0]);
+    window.initControlPanel();
+    let faultFreeStep = stepNames.find(s => {
+        let m = s.match(/\d+/);
+        return m && parseInt(m[0]) === 0;
+    });
+    loadStep(faultFreeStep || stepNames[0]);
 } else {
     document.getElementById('step-controls').innerHTML = "<p style='color:red;'>No Step data found!</p>";
 }
@@ -852,14 +977,14 @@ window.toggleCrownView = function() {
         cv.style.display = 'none';
         btn.innerHTML = 'Crown View';
         btn.style.background = '#eab308';
-        btn.style.color = 'white';
+        btn.style.borderColor = '#eab308';
         window.currentViewMode = 'list';
     } else {
         lv.style.display = 'none';
         cv.style.display = 'block';
         btn.innerHTML = 'List View';
         btn.style.background = '#3b82f6';
-        btn.style.color = 'white';
+        btn.style.borderColor = '#3b82f6';
         window.currentViewMode = 'crown';
     }
 };
@@ -891,7 +1016,7 @@ html_content = r"""<!DOCTYPE html>
         
         <div class="dashboard-card controls-card">
             <div class="control-section">
-                <div class="section-heading">Scenario Selection</div>
+                <div class="section-heading">Node Failure Injection</div>
                 <div id="step-controls"></div>
             </div>
             <div class="control-section">
