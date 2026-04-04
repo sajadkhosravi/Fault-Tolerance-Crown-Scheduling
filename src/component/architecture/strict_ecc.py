@@ -1,4 +1,5 @@
 from src.component.architecture.node import Node
+from src.component.architecture.node_status import Status as NodeStatus
 
 
 class StrictECC:
@@ -8,16 +9,6 @@ class StrictECC:
         self.layers = resources["layers"]
         self.nodes_layers_mapping = {layer: [] for layer in self.layers}
         self.nodes_spec = resources["computation_resources"]
-
-        # n_id = 0
-        # for node_layer in resources["nodes"]:
-        #     self.nodes_layers_mapping[node_layer] = []
-        #     for i in range(resources["nodes"][node_layer]):
-        #         self.nodes.append(Node(n_id, node_layer + str(i), node_layer, self.layers.index(node_layer),
-        #                                resources["computation_resources"][node_layer]))
-        #         self.nodes_layers_mapping[node_layer].append(n_id)
-        #         n_id += 1
-        # =================================================
 
         # ------------ Load communication links information ------------
         self.network_links = []
@@ -73,8 +64,7 @@ class StrictECC:
         self.network_links.append((src_node, dest_node))
 
     def get_num_nodes(self):
-        active_nodes = [node for node in self.nodes if node.status == "ACTIVE"]
-        return len(active_nodes)
+        return len(self.nodes)
 
     def get_node_ids_by_layer(self, layer):
         return self.nodes_layers_mapping[layer]
@@ -155,3 +145,7 @@ class StrictECC:
 
     def get_nodes_by_status(self, status):
         return [node.id for node in self.nodes if node.status == status]
+    
+    def reset_nodes_status(self):
+        for node in self.nodes:
+            node.status = NodeStatus.ON

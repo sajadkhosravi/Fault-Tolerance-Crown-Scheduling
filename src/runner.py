@@ -2,20 +2,20 @@ from src.component.architecture.strict_ecc import StrictECC
 from src.component.architecture.relaxed_ecc import RelaxedECC
 from src.component.tasks.relaxed_task_graph import RelaxedTaskGraph
 from src.component.tasks.task_graph import TaskGraph
-from src.optimizer.ilp.relaxedOptimizer import RelaxedOptimizer
-from src.optimizer.ilp.strictOptimizer import StrictOptimizer
+from src.optimizer.ilp.relaxed_optimizer import RelaxedOptimizer
+from src.optimizer.ilp.strict_optimizer import StrictOptimizer
 from src.optimizer.sast.relaxedHeuristic import RelaxedSAST
 from src.optimizer.sast.strictHeuristic import StrictSAST
-from src.optimizer.optimizerStatus import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
-from src.optimizer.preserve_mapping_levels import Level as PreserveMappingLevel
+from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 
 import pandas as pd
 
 import igraph
 import logging
 import copy
-
+import os.path as path
 
 class Runner:
     def __init__(self, config, env_str, deadline):
@@ -49,12 +49,16 @@ class Runner:
         self.ecc.add_multiple_links(self.init_sys_arch["links"])
 
     def extract_run_config(self, run_conf):
-        preserve_mapping_level = run_conf["optimizer_configs"].get("preserve_mapping_level", "DISABLED").upper()
+        preserve_mapping_level = (
+            run_conf["optimizer_configs"]
+            .get("preserve_mapping_level", "DISABLED")
+            .upper()
+        )
         level_mapping = {attr.name: attr for attr in PreserveMappingLevel}
         preserve_mapping_level = level_mapping.get(
             preserve_mapping_level, PreserveMappingLevel.DISABLED
         )
-        
+
         return {
             "steps": run_conf["steps"],
             "method": run_conf["optimizer_configs"]["method"],
@@ -71,6 +75,7 @@ class Runner:
 
     def parse_sys_arch(self, sys_arch):
         sys_arch_nodes = sys_arch["nodes"]
+        self.ecc.reset_nodes_status()
         for node_layer in sys_arch_nodes.keys():
             for node in sys_arch_nodes[node_layer]:
                 node_id = self.ecc.get_node_id(node_layer, int(node["id"]))
@@ -99,8 +104,8 @@ class Runner:
             },
         }
         return optimizers[self.env][method][method_type](
-                self.task_graph, self.ecc, self.opt_timeout
-            )
+            self.task_graph, self.ecc, self.opt_timeout
+        )
 
     def run(self, run_conf, preset_deadline=0.0):
         run_config = self.extract_run_config(run_conf)
@@ -127,10 +132,9 @@ class Runner:
         for step in range(len(steps)):
             self.parse_step(steps[step])
             optimizer = self.get_optimizer(method, method_type)
-            
+
             deadline = optimizer.set_deadline(
-                self.deadline_coeff,
-                preset_deadline=initial_deadline
+                self.deadline_coeff, preset_deadline=initial_deadline
             )
 
             deadlines.append(deadline)
@@ -142,23 +146,15 @@ class Runner:
                 fault_free_results = copy.deepcopy(opt_result)
 
             logging.info(f"Preserving mapping level: {preserve_mapping_level}")
-            
+
             optimizer.initialize_variables()
             optimizer.pre_map_tasks(fault_free_results, preserve_mapping_level)
             opt_info = optimizer.optimize()
 
-            result_path = run_conf["output_dir"]
-            if method_type == "DYNAMIC":
-                result_path = result_path + "STEP" + str(step) + "/"
+            result_path = run_conf["optimizer_configs"]["output_dir"]
+            result_path = path.join(result_path, run_conf["steps"][step]["name"])
 
-            if "SYMMETRIC" in method_type:
-                opt_result = optimizer.get_symmetrical_results(
-                    opt_info["status"], opt_info["opt_time"], self.symmetrical_level
-                )
-            else:
-                opt_result = optimizer.get_results(
-                    opt_info["status"], opt_info["opt_time"]
-                )
+            opt_result = optimizer.get_results(opt_info["status"], opt_info["opt_time"])
 
             optimizer.print_results(opt_result, result_path)
 

@@ -1,5 +1,11 @@
+
 from enum import Enum
 
+
+class MappingLevel(Enum):
+    DISABLED = "DISABLED"
+    NODE = "NODE"
+    CORE = "CORE"
 
 class Status(Enum):
     FEASIBLE = "feasible"

@@ -1,23 +1,10 @@
 from data.configs.optimizer_config import CONFIG
-from data.test_cases.SDE.same_arch.STRICT.small_env_baseline import (
-    config as strict_small_env_baseline,
-)
-from data.test_cases.SDE.same_arch.STRICT.medium_env_baseline import (
-    config as strict_medium_env_baseline,
-)
-from data.test_cases.SDE.same_arch.STRICT.large_env_baseline import (
-    config as strict_large_env_baseline,
-)
-from data.test_cases.SDE.same_arch.RELAXED.small_env_baseline import (
-    config as relaxed_small_env_baseline,
-)
-from data.test_cases.SDE.same_arch.RELAXED.medium_env_baseline import (
-    config as relaxed_medium_env_baseline,
-)
-from data.test_cases.SDE.same_arch.RELAXED.large_env_baseline import (
-    config as relaxed_large_env_baseline,
-)
-
+from data.test_cases.SDE.iterative_failure.small_strict_env import SDETestCase as StrictSmallSDETestCase
+from data.test_cases.SDE.iterative_failure.medium_strict_env import SDETestCase as StrictMediumSDETestCase
+from data.test_cases.SDE.iterative_failure.large_strict_env import SDETestCase as StrictLargeSDETestCase
+from data.test_cases.SDE.iterative_failure.small_relaxed_env import SDETestCase as RelaxedSmallSDETestCase
+from data.test_cases.SDE.iterative_failure.medium_relaxed_env import SDETestCase as RelaxedMediumSDETestCase
+from data.test_cases.SDE.iterative_failure.large_relaxed_env import SDETestCase as RelaxedLargeSDETestCase
 from src.runner import Runner
 
 import time
@@ -42,38 +29,37 @@ def parse_arguments():
     )
     parser.add_argument("method", choices=[
                         "ILP", "SAST"], help="Optimization method")
+    parser.add_argument("method_type", choices=[
+                        "ITERATIVE_FAILURE"], help="Optimization method type")
+    parser.add_argument(
+        "backup", type=int, default=0, choices=range(0, 2), help="Backup per task"
+    )
     return parser.parse_args()
 
 
-def load_test_case(env_type, env_size, deadline, method):
+def load_test_case(env_type, env_size, deadline, method, method_type, backup=0):
     test_cases = {
         "STRICT": {
-            "LARGE": strict_large_env_baseline,
-            "MEDIUM": strict_medium_env_baseline,
-            "SMALL": strict_small_env_baseline,
+            "LARGE": StrictLargeSDETestCase,
+            "MEDIUM": StrictMediumSDETestCase,
+            "SMALL": StrictSmallSDETestCase,
         },
         "RELAXED": {
-            "LARGE": relaxed_large_env_baseline,
-            "MEDIUM": relaxed_medium_env_baseline,
-            "SMALL": relaxed_small_env_baseline,
+            "LARGE": RelaxedLargeSDETestCase,
+            "MEDIUM": RelaxedMediumSDETestCase,
+            "SMALL": RelaxedSmallSDETestCase,
         },
     }
 
-    test_case = test_cases[env_type][env_size]
-    test_case.deadline = deadline
-    test_case.method = method
+    test_case = test_cases[env_type][env_size](deadline, method, method_type, backup, int(time.time()))
 
     return test_case
 
 
-def parse_run_config(run_config):
+def parse_run_config(run_config, deadline):
     timestamp = int(time.time())
     run_config["optimizer_configs"]["output_dir"] = run_config["optimizer_configs"]["output_dir"].format(
-        TIME=str(timestamp),
-        DEADLINE=run_config["optimizer_configs"]["deadline"],
-        ENV_TYPE=run_config["sys_arch"]["env_type"],
-        METHOD=run_config["optimizer_configs"]["method"],
-        METHOD_TYPE=run_config["optimizer_configs"]["method_type"],
+        TIME=str(timestamp)
     )
     return run_config
 
@@ -84,14 +70,15 @@ if __name__ == "__main__":
     env_size = args.env_size
     deadline = args.deadline
     method = args.method
+    method_type = args.method_type
+    backup = args.backup
 
     timestamp = int(time.time())
 
-    test_case = load_test_case(env_type, env_size, deadline, method)
+    test_case = load_test_case(env_type, env_size, deadline, method, method_type, backup)
 
     preset_deadlines = {}
-    run_config = parse_run_config(test_case.run_configs)
-
+    run_config = test_case.get_run_config()
     runner = Runner(
         CONFIG,
         run_config["sys_arch"]["env_type"],

@@ -1,7 +1,7 @@
 from src.optimizer.optimizer import Optimizer
-from src.optimizer.optimizerStatus import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
-from src.optimizer.preserve_mapping_levels import Level as PreserveMappingLevel
+from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 import gurobipy as grb
 import pandas as pd
 import time
@@ -22,14 +22,12 @@ class StrictOptimizer(Optimizer):
     def initialize_variables(self):
         num_nodes = self.ecc.get_num_nodes()
         self.set_U = range(0, num_nodes)
-        self.sets_I = [range(1, node.num_core_groups + 1)
-                       for node in self.ecc.nodes]
+        self.sets_I = [range(1, node.num_core_groups + 1) for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
         self.set_R = [
             self.task_graph.backup + 1 for _ in range(0, self.task_graph.num_tasks)
         ]
-        self.sets_K = [range(0, len(node.frequencies))
-                       for node in self.ecc.nodes]
+        self.sets_K = [range(0, len(node.frequencies)) for node in self.ecc.nodes]
         self.sets_M = [range(1, node.cores + 1) for node in self.ecc.nodes]
 
         failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
@@ -37,8 +35,7 @@ class StrictOptimizer(Optimizer):
         # x_{j,r,u,i,k} = 1 iff replica r of task j runs in subgroup i of node u=(l,d) on frequency level k
         self.x_vars = {
             (j, r, u, i, k): self.opt_model.addVar(
-                vtype=grb.GRB.BINARY, name="x_{0}_{1}_{2}_{3}_{4}".format(
-                    j, r, u, i, k)
+                vtype=grb.GRB.BINARY, name="x_{0}_{1}_{2}_{3}_{4}".format(j, r, u, i, k)
             )
             for j in self.set_J
             for r in range(self.set_R[j])
@@ -62,8 +59,7 @@ class StrictOptimizer(Optimizer):
 
         # z_u = 1 iff node u must be active, i.e. if at least one task is mapped to node u
         self.z_vars = {
-            (u): self.opt_model.addVar(
-                vtype=grb.GRB.BINARY, name="z_{0}".format(u))
+            (u): self.opt_model.addVar(vtype=grb.GRB.BINARY, name="z_{0}".format(u))
             for u in self.set_U
         }
 
@@ -80,8 +76,6 @@ class StrictOptimizer(Optimizer):
                             )
             self.z_vars[node_id].setAttr(grb.GRB.Attr.LB, 0.0)
             self.z_vars[node_id].setAttr(grb.GRB.Attr.UB, 0.0)
-
-        self.opt_model.update()
 
     def pre_map_tasks(
         self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE
@@ -100,15 +94,19 @@ class StrictOptimizer(Optimizer):
                 if preserve_mapping_level == PreserveMappingLevel.NODE:
                     self.opt_model.addConstr(
                         grb.quicksum(
-                            self.x_vars[int(row["task"]), int(row["replica"]),
-                                        int(row["node"]), i, k]
+                            self.x_vars[
+                                int(row["task"]),
+                                int(row["replica"]),
+                                int(row["node"]),
+                                i,
+                                k,
+                            ]
                             for i in self.sets_I[int(row["node"])]
                             for k in self.sets_K[int(row["node"])]
                         )
                         == 1,
                         name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
-                            int(row["task"]), int(
-                                row["replica"]), int(row["node"])
+                            int(row["task"]), int(row["replica"]), int(row["node"])
                         ),
                     )
                 elif preserve_mapping_level == PreserveMappingLevel.CORE:
@@ -164,7 +162,6 @@ class StrictOptimizer(Optimizer):
                     continue
                 self.z_vars[node_idx].setAttr(grb.GRB.Attr.LB, 1.0)
                 self.z_vars[node_idx].setAttr(grb.GRB.Attr.UB, 1.0)
-        self.opt_model.update()
 
     def set_src_sink_constraints(self):
         current_device_idx = 0
@@ -180,8 +177,7 @@ class StrictOptimizer(Optimizer):
                     for k in self.sets_K[current_device]
                 )
                 == 1,
-                name="constraint_source_task_premapped_{0}".format(
-                    source_task),
+                name="constraint_source_task_premapped_{0}".format(source_task),
             )
             current_device_idx += 1
             if current_device_idx >= len(devices):
@@ -200,7 +196,7 @@ class StrictOptimizer(Optimizer):
                 name="constraint_sink_task_premapped_{0}".format(sink_task),
             )
 
-    def task_mapping_constraints(self):
+    def set_task_mapping_constraints(self):
         # Constraint: map each task to exactly one node, core group, and frequency level
         for j in self.set_J:
             for r in range(self.set_R[j]):
@@ -245,9 +241,9 @@ class StrictOptimizer(Optimizer):
                         if self.task_graph.tasks[j].workload > 0:
                             for k in self.sets_K[u]:
                                 self.opt_model.addConstr(
-                                    self.z_vars[u] >= self.x_vars[u, i, j, k],
-                                    name="constraint_active_one_{0}_{1}_{2}_{3}".format(
-                                        u, i, j, k
+                                    self.z_vars[u] >= self.x_vars[j, r, u, i, k],
+                                    name="constraint_active_one_{0}_{1}_{2}_{3}_{4}".format(
+                                        j, r, u, i, k
                                     ),
                                 )
             self.opt_model.addConstr(
@@ -300,8 +296,9 @@ class StrictOptimizer(Optimizer):
                             self.y_vars[u, u, s, r, d, rdash] for u in self.set_U
                         )
                         == 1,
-                        name="constraint_all_edges_mapped_{0}_{1}".format(
-                            r, s),
+                        name="constraint_all_edges_mapped_{0}_{1}_{2}_{3}".format(
+                            s, r, d, rdash
+                        ),
                     )
 
         # Constraint: no backwards data flow
@@ -319,8 +316,7 @@ class StrictOptimizer(Optimizer):
                             for rdash in range(self.set_R[d])
                         )
                         == 0,
-                        name="constraint_backwards_dataflow_{0}_{1}".format(
-                            u, v),
+                        name="constraint_backwards_dataflow_{0}_{1}".format(u, v),
                     )
 
         for u in self.set_U:
@@ -357,8 +353,7 @@ class StrictOptimizer(Optimizer):
                     <= self.ecc.get_node_incoming_links_volume(
                         u, "DEVICE", self.deadline
                     ),
-                    name="constraint_download_bandwidth_edge_{0}_from_device".format(
-                        u),
+                    name="constraint_download_bandwidth_edge_{0}_from_device".format(u),
                 )
                 self.opt_model.addConstr(
                     grb.quicksum(
@@ -374,8 +369,7 @@ class StrictOptimizer(Optimizer):
                     <= self.ecc.get_node_outgoing_links_volume(
                         u, "CLOUD", self.deadline
                     ),
-                    name="constraint_upload_bandwidth_edge_{0}_to_cloud".format(
-                        u),
+                    name="constraint_upload_bandwidth_edge_{0}_to_cloud".format(u),
                 )
 
             elif self.ecc.nodes[u].layer == "CLOUD":
@@ -438,7 +432,7 @@ class StrictOptimizer(Optimizer):
 
     def set_constraints(self):
         self.set_src_sink_constraints()
-        self.task_mapping_constraints()
+        self.set_task_mapping_constraints()
         self.set_network_constraints()
 
     def get_objective_function(self):
@@ -463,8 +457,7 @@ class StrictOptimizer(Optimizer):
             for k in self.sets_K[u]
         )
         objective += grb.quicksum(
-            self.ecc.get_comm_energy(
-                u, v, self.task_graph.edges[(s, d)].weight)
+            self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
             * self.y_vars[u, v, s, r, d, rdash]
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
@@ -483,7 +476,6 @@ class StrictOptimizer(Optimizer):
         return objective
 
     def optimize(self):
-
         self.set_constraints()
         objective = self.get_objective_function()
 
@@ -544,20 +536,24 @@ class StrictOptimizer(Optimizer):
             )
             y_df.index = pd.MultiIndex.from_tuples(
                 y_df.index,
-                names=["link_source", "link_target",
-                       "edge_source","edge_source_replica", "edge_target", "edge_target_replica"],
+                names=[
+                    "link_source",
+                    "link_target",
+                    "edge_source",
+                    "edge_source_replica",
+                    "edge_target",
+                    "edge_target_replica",
+                ],
             )
             y_df.reset_index(inplace=True)
-            y_df["solution_value"] = y_df["variable_object"].apply(
-                lambda item: item.X)
+            y_df["solution_value"] = y_df["variable_object"].apply(lambda item: item.X)
             y_df.drop(columns=["variable_object"], inplace=True)
             y_df_exp = y_df[y_df.solution_value > 0.5]
 
             z_df = pd.DataFrame.from_dict(
                 self.z_vars, orient="index", columns=["variable_object"]
             )
-            z_df["solution_value"] = z_df["variable_object"].apply(
-                lambda item: item.X)
+            z_df["solution_value"] = z_df["variable_object"].apply(lambda item: item.X)
             z_df.drop(columns=["variable_object"], inplace=True)
 
             active_nodes = z_df["solution_value"].tolist()
@@ -566,8 +562,7 @@ class StrictOptimizer(Optimizer):
             nodes_base_energies = [0.0] * num_nodes
             for i in range(len(active_nodes)):
                 nodes_base_energies[i] = (
-                    self.ecc.nodes[i].get_base_power(
-                    ) * self.deadline * active_nodes[i]
+                    self.ecc.nodes[i].get_base_power() * self.deadline * active_nodes[i]
                 )
                 total_node_energy += nodes_base_energies[i]
 
@@ -727,18 +722,19 @@ class StrictOptimizer(Optimizer):
             )
 
             result = self.get_system_info()
-            result = result.update(
+            result.update(
                 {
-                "status": status,
-                "mapping_df": mapping_df,
-                "links_mapping_df": y_df,
-                "nodes_energy_df": nodes_energy_df,
-                "overall_energy_df": overall_energy_df,
-                "task_mapping_output_df": task_mapping_output_df,
-                "edge_mapping_output_df": edge_mapping_output_df,
-                "node_status_df": z_df,
-                "opt_time_df": time_df,
-            })
+                    "status": status,
+                    "mapping_df": mapping_df,
+                    "links_mapping_df": y_df,
+                    "nodes_energy_df": nodes_energy_df,
+                    "overall_energy_df": overall_energy_df,
+                    "task_mapping_output_df": task_mapping_output_df,
+                    "edge_mapping_output_df": edge_mapping_output_df,
+                    "node_status_df": z_df,
+                    "opt_time_df": time_df,
+                }
+            )
 
             return result
 

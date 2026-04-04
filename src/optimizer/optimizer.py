@@ -1,4 +1,4 @@
-from src.optimizer.optimizerStatus import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import Status as OPT_STATUS
 
 import math
 import os
