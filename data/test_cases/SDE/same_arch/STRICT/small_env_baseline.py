@@ -48,11 +48,12 @@ class Config:
                 "method": self.method,
                 "deadline": self.deadline,
                 "output_dir": self.output_dir,
-                "backup": 1,
+                "backup": 0,
                 "preserve_mapping_level": "NODE",
             },
             "steps": [
                 {
+                    "name": "FAULT_FREE",
                     "task_graph": [
                         {
                             "path": self.data_path
@@ -62,6 +63,7 @@ class Config:
                     ]
                 },
                 {
+                    "name": "NODE_1_FAILURE",
                     "sys_arch": {
                         "nodes": {
                             "EDGE": [{"id": 0, "type": "FAILED"}],
@@ -69,6 +71,7 @@ class Config:
                     },
                 },
                 {
+                    "name": "NODE_2_FAILURE",
                     "sys_arch": {
                         "nodes": {
                             "EDGE": [{"id": 1, "type": "FAILED"}],
