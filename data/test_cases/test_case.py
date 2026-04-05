@@ -1,6 +1,6 @@
 
 class TestCase:
-    def __init__(self, id, data_path, env_type, size, deadline, method, method_type, backup, output_dir, time):
+    def __init__(self, id, data_path, env_type, size, deadline, method, method_type, backup, output_dir, time, preserve_mapping_level):
         self.id = id
         self.data_path = data_path
         self.env_type = env_type
@@ -11,7 +11,8 @@ class TestCase:
         self.backup = backup
         self.output_dir = output_dir
         self.time = time
-    
+        self.preserve_mapping_level = preserve_mapping_level
+
     def get_sys_arch(self):
         return {}
     
@@ -29,7 +30,7 @@ class TestCase:
                 TIME=self.time,
             ),
             "backup": self.backup,
-            "preserve_mapping_level": "NODE",
+            "preserve_mapping_level": self.preserve_mapping_level,
         }
     
     def get_steps(self):

@@ -2,13 +2,14 @@ from data.test_cases.SDE.iterative_failure.large_strict_env import SDETestCase a
 
 
 class SDETestCase(StrictLargeSDETestCase):
-    def __init__(self, deadline, method, method_type, backup, timestamp):
+    def __init__(self, deadline, method, method_type, backup, timestamp, preserve_mapping_level):
         super().__init__(
             deadline,
             method,
             method_type,
             backup,
             timestamp,
+            preserve_mapping_level
         )
         self.env_type = "RELAXED"
 

@@ -129,6 +129,21 @@ class StrictOptimizer(Optimizer):
                             int(row["group"]),
                         ),
                     )
+                elif preserve_mapping_level == PreserveMappingLevel.DVFS:
+                    self.x_vars[
+                        int(row["task"]),
+                        int(row["replica"]),
+                        int(row["node"]),
+                        int(row["group"]),
+                        int(row["frequency"]),
+                    ].setAttr(grb.GRB.Attr.LB, 1.0)
+                    self.x_vars[
+                        int(row["task"]),
+                        int(row["replica"]),
+                        int(row["node"]),
+                        int(row["group"]),
+                        int(row["frequency"]),
+                    ].setAttr(grb.GRB.Attr.UB, 1.0)
 
         for y_val_df_row in y_val_df.iterrows():
             row = y_val_df_row[1]

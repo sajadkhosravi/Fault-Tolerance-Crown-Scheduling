@@ -6,6 +6,7 @@ class MappingLevel(Enum):
     DISABLED = "DISABLED"
     NODE = "NODE"
     CORE = "CORE"
+    DVFS = "DVFS"
 
 class Status(Enum):
     FEASIBLE = "feasible"
@@ -14,8 +15,7 @@ class Status(Enum):
 
 
 class Method(Enum):
-    BASE_LINE = "baseline"
-    BASE_LINE_PRESERVE_MAPPING = "baseline_preserve_mapping"
+    ITERATIVE_FAILURE = "iterative_failure"
     PRIMARY_BACKUP_TWO_STEP = "primary_backup_two_step"
     PRIMARY_BACKUP_ONE_STEP = "primary_backup_one_step"
     PRIMARY_BACKUP_BUDDY_NODES = "primary_backup_buddy_nodes"
@@ -24,3 +24,12 @@ class Method(Enum):
 class Algorithm(Enum):
     ILP = "ILP"
     SAST = "SAST"
+
+class EnvironmentType(Enum):
+    STRICT = "STRICT"
+    RELAXED = "RELAXED"
+
+class EnvironmentSize(Enum):
+    LARGE = "LARGE"
+    MEDIUM = "MEDIUM"
+    SMALL = "SMALL"

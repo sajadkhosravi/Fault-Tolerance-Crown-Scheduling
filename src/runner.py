@@ -49,21 +49,11 @@ class Runner:
         self.ecc.add_multiple_links(self.init_sys_arch["links"])
 
     def extract_run_config(self, run_conf):
-        preserve_mapping_level = (
-            run_conf["optimizer_configs"]
-            .get("preserve_mapping_level", "DISABLED")
-            .upper()
-        )
-        level_mapping = {attr.name: attr for attr in PreserveMappingLevel}
-        preserve_mapping_level = level_mapping.get(
-            preserve_mapping_level, PreserveMappingLevel.DISABLED
-        )
-
         return {
             "steps": run_conf["steps"],
             "method": run_conf["optimizer_configs"]["method"],
             "method_type": run_conf["optimizer_configs"]["method_type"],
-            "preserve_mapping_level": preserve_mapping_level,
+            "preserve_mapping_level": run_conf["optimizer_configs"].get("preserve_mapping_level", PreserveMappingLevel.DISABLED),
             "backup": max(run_conf["optimizer_configs"].get("backup", 0), 0),
         }
 
@@ -119,7 +109,7 @@ class Runner:
         logging.info(
             f'Running {run_conf["id"]} by {self.env}_{method}_{method_type}...'
         )
-        logging.info(f"Preserve mapping level: {preserve_mapping_level}")
+        logging.info(f"Preserve mapping level: {preserve_mapping_level.value}")
         logging.info(f"Number of backup for each tasks: {self.task_graph.backup}")
 
         initial_deadline = preset_deadline
@@ -145,7 +135,7 @@ class Runner:
             if step < 2:
                 fault_free_results = copy.deepcopy(opt_result)
 
-            logging.info(f"Preserving mapping level: {preserve_mapping_level}")
+            logging.info(f"Preserving mapping level: {preserve_mapping_level.value}")
 
             optimizer.initialize_variables()
             optimizer.pre_map_tasks(fault_free_results, preserve_mapping_level)
