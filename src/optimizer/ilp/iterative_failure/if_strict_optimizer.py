@@ -600,6 +600,8 @@ class StrictOptimizer(Optimizer):
                     self.ecc.nodes[i].get_base_power() * self.deadline * active_nodes[i]
                 )
                 total_node_energy += nodes_base_energies[i]
+                if active_nodes[i] == 0:
+                    self.ecc.nodes[i].status = NodeStatus.OFF
 
             node_mapping = mapping_df["node"].tolist()
             group_mapping = mapping_df["group"].tolist()
