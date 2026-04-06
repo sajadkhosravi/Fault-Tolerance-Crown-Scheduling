@@ -8,6 +8,7 @@ class Node:
         self.type = spec["type"]
         self.layer = layer
         self.layer_idx = layer_idx
+        self.failure_rate = spec["failure_rate"] if "failure_rate" in spec else 0.0
         self.status = NodeStatus.ON
         if layer == "CLOUD":
             if symmetric_level == 0 or spec["cores"] // symmetric_level < 1:

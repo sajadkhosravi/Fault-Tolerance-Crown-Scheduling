@@ -15,11 +15,11 @@ class Status(Enum):
 
 
 class Method(Enum):
-    ITERATIVE_FAILURE = "iterative_failure"
-    PRIMARY_BACKUP_TWO_STEP = "primary_backup_two_step"
-    PRIMARY_BACKUP_ONE_STEP = "primary_backup_one_step"
-    PRIMARY_BACKUP_BUDDY_NODES = "primary_backup_buddy_nodes"
-    PRIMARY_BACKUP_BACKUP_NODE = "primary_backup_backup_node"
+    ITERATIVE_FAILURE = "ITERATIVE_FAILURE"
+    PRIMARY_BACKUP_TWO_STEP = "PRIMARY_BACKUP_TWO_STEPS"
+    PRIMARY_BACKUP_ONE_STEP = "PRIMARY_BACKUP_ONE_STEPS"
+    PRIMARY_BACKUP_BUDDY_NODES = "PRIMARY_BACKUP_BUDDY_NODES"
+    PRIMARY_BACKUP_BACKUP_NODE = "PRIMARY_BACKUP_BACKUP_NODE"
 
 class Algorithm(Enum):
     ILP = "ILP"

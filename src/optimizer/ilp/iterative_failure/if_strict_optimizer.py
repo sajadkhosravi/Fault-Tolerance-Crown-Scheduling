@@ -6,16 +6,21 @@ import gurobipy as grb
 import pandas as pd
 import time
 import logging
+import os
 
 
 class StrictOptimizer(Optimizer):
 
-    def __init__(self, task_graph, ecc, timeout):
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
         super().__init__(task_graph, ecc)
 
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
         self.opt_model.setParam("TimeLimit", timeout)
+        if not os.path.exists(result_path):
+            os.makedirs(result_path)
+        log_path = os.path.join(result_path, "gurobi.log")
+        self.opt_model.setParam("LogFile", log_path)
         logging.getLogger("gurobipy").setLevel(logging.CRITICAL)
         # =================================================
 
@@ -85,12 +90,15 @@ class StrictOptimizer(Optimizer):
         x_val_df = last_round_results["mapping_df"]
         y_val_df = last_round_results["links_mapping_df"]
         z_val_df = last_round_results["node_status_df"]
+        self.previous_node_mapping = {}
         for x_val_df_row in x_val_df.iterrows():
             row = x_val_df_row[1]
             if int(row["solution_value"]) == 1:
                 if int(row["node"]) in failed_nodes:
                     continue
-
+                self.previous_node_mapping[(int(row["task"]), int(row["replica"]))] = (
+                    int(row["node"])
+                )
                 if preserve_mapping_level == PreserveMappingLevel.NODE:
                     self.opt_model.addConstr(
                         grb.quicksum(
@@ -453,8 +461,7 @@ class StrictOptimizer(Optimizer):
     def get_objective_function(self):
         # Objective function: energy
         objective = grb.quicksum(
-            self.ecc.nodes[u].get_base_power() * self.deadline * self.z_vars[u]
-            for u in self.set_U
+            self.ecc.nodes[u].get_base_power() * self.z_vars[u] for u in self.set_U
         )
         objective += grb.quicksum(
             self.ecc.nodes[u].get_task_energy(
@@ -465,6 +472,7 @@ class StrictOptimizer(Optimizer):
                 k,
             )
             * self.x_vars[j, r, u, i, k]
+            / self.deadline
             for u in self.set_U
             for i in self.sets_I[u]
             for j in self.set_J
@@ -474,6 +482,7 @@ class StrictOptimizer(Optimizer):
         objective += grb.quicksum(
             self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
             * self.y_vars[u, v, s, r, d, rdash]
+            / self.deadline
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])
@@ -510,7 +519,9 @@ class StrictOptimizer(Optimizer):
 
         return {"status": status, "opt_time": optimization_time}
 
-    def get_results(self, status, opt_time):
+    def get_results(
+        self, status, opt_time, method, method_type, preserve_mapping_level
+    ):
         num_nodes = self.ecc.get_num_nodes()
         timeout = False
         if status == OPT_STATUS.TIMEOUT:
@@ -524,11 +535,20 @@ class StrictOptimizer(Optimizer):
                             "time": [opt_time],
                             "status": [OPT_STATUS.TIMEOUT.value],
                             "objective_value": [0.0],
+                            "deadline": [self.deadline],
+                            "method": [method],
+                            "method_type": [method_type],
+                            "preserve_mapping_level": [preserve_mapping_level],
                         }
                     )
                     return {
                         "status": OPT_STATUS.TIMEOUT,
                         "opt_time_df": time_df,
+                        "objective_value": [0.0],
+                        "deadline": [self.deadline],
+                        "method": [method],
+                        "method_type": [method_type],
+                        "preserve_mapping_level": [preserve_mapping_level],
                     }
 
             opt_df = pd.DataFrame.from_dict(
@@ -733,6 +753,9 @@ class StrictOptimizer(Optimizer):
                     "status": [status.value],
                     "objective_value": [self.opt_model.objVal],
                     "deadline": [self.deadline],
+                    "method": [method],
+                    "method_type": [method_type],
+                    "preserve_mapping_level": [preserve_mapping_level],
                 }
             )
 
@@ -760,9 +783,16 @@ class StrictOptimizer(Optimizer):
                     "status": [OPT_STATUS.INFEASIBLE.value],
                     "objective_value": [0.0],
                     "deadline": [self.deadline],
+                    "method": [method],
+                    "method_type": [method_type],
+                    "preserve_mapping_level": [preserve_mapping_level],
                 }
             )
             return {
                 "status": OPT_STATUS.INFEASIBLE,
                 "opt_time_df": time_df,
+                "deadline": [self.deadline],
+                "method": [method],
+                "method_type": [method_type],
+                "preserve_mapping_level": [preserve_mapping_level],
             }

@@ -1,15 +1,11 @@
-from src.optimizer.ilp.strict_optimizer import StrictOptimizer
-from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import StrictOptimizer
 import gurobipy as grb
-import pandas as pd
-import time
-import logging
 
 
 class RelaxedOptimizer(StrictOptimizer):
 
-    def __init__(self, task_graph, ecc, timeout):
-        super().__init__(task_graph, ecc, timeout)
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
+        super().__init__(task_graph, ecc, timeout, result_path, is_first_step=True)
 
     def set_network_constraints(self):
         # Constraint: force y_{u,v,r,s} to 1 if task graph edge (r,s) is mapped to network link (u,v)

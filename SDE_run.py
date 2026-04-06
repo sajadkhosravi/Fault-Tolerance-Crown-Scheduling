@@ -1,10 +1,16 @@
 from data.configs.optimizer_config import CONFIG
-from data.test_cases.SDE.iterative_failure.small_strict_env import SDETestCase as StrictSmallSDETestCase
-from data.test_cases.SDE.iterative_failure.medium_strict_env import SDETestCase as StrictMediumSDETestCase
-from data.test_cases.SDE.iterative_failure.large_strict_env import SDETestCase as StrictLargeSDETestCase
-from data.test_cases.SDE.iterative_failure.small_relaxed_env import SDETestCase as RelaxedSmallSDETestCase
-from data.test_cases.SDE.iterative_failure.medium_relaxed_env import SDETestCase as RelaxedMediumSDETestCase
-from data.test_cases.SDE.iterative_failure.large_relaxed_env import SDETestCase as RelaxedLargeSDETestCase
+from data.test_cases.SDE.iterative_failure.small_strict_env import SDETestCase as IterativeStrictSmallSDETestCase
+from data.test_cases.SDE.iterative_failure.medium_strict_env import SDETestCase as IterativeStrictMediumSDETestCase
+from data.test_cases.SDE.iterative_failure.large_strict_env import SDETestCase as IterativeStrictLargeSDETestCase
+from data.test_cases.SDE.iterative_failure.small_relaxed_env import SDETestCase as IterativeRelaxedSmallSDETestCase
+from data.test_cases.SDE.iterative_failure.medium_relaxed_env import SDETestCase as IterativeRelaxedMediumSDETestCase
+from data.test_cases.SDE.iterative_failure.large_relaxed_env import SDETestCase as IterativeRelaxedLargeSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.small_strict_env import SDETestCase as PBTSStrictSmallSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.medium_strict_env import SDETestCase as PBTSStrictMediumSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.large_strict_env import SDETestCase as PBTSStrictLargeSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.small_relaxed_env import SDETestCase as PBTSSmallSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.medium_relaxed_env import SDETestCase as PBTSMediumSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.large_relaxed_env import SDETestCase as PBTSLargeSDETestCase
 from src.optimizer.optimizer_enums import Algorithm, EnvironmentSize, EnvironmentType, MappingLevel, Method
 from src.runner import Runner
 
@@ -46,19 +52,33 @@ def parse_arguments():
 
 def load_test_case(env_type, env_size, deadline, method, method_type, backup=0, preserve_mapping_level=MappingLevel.DISABLED):
     test_cases = {
-        "STRICT": {
-            "LARGE": StrictLargeSDETestCase,
-            "MEDIUM": StrictMediumSDETestCase,
-            "SMALL": StrictSmallSDETestCase,
+        "ITERATIVE_FAILURE": {
+            "STRICT": {
+                "LARGE": IterativeStrictLargeSDETestCase,
+                "MEDIUM": IterativeStrictMediumSDETestCase,
+                "SMALL": IterativeStrictSmallSDETestCase,
+            },
+            "RELAXED": {
+                "LARGE": IterativeRelaxedLargeSDETestCase,
+                "MEDIUM": IterativeRelaxedMediumSDETestCase,
+                "SMALL": IterativeRelaxedSmallSDETestCase,
+            },
         },
-        "RELAXED": {
-            "LARGE": RelaxedLargeSDETestCase,
-            "MEDIUM": RelaxedMediumSDETestCase,
-            "SMALL": RelaxedSmallSDETestCase,
+        "PRIMARY_BACKUP_TWO_STEPS": {
+            "STRICT": {
+                "LARGE": PBTSStrictLargeSDETestCase,
+                "MEDIUM": PBTSStrictMediumSDETestCase,
+                "SMALL": PBTSStrictSmallSDETestCase,
+            },
+            "RELAXED": {
+                "LARGE": PBTSLargeSDETestCase,
+                "MEDIUM": PBTSMediumSDETestCase,
+                "SMALL": PBTSSmallSDETestCase,
+            },
         },
     }
 
-    test_case = test_cases[env_type][env_size](deadline, method, method_type, backup, int(time.time()), preserve_mapping_level)
+    test_case = test_cases[method_type][env_type][env_size](deadline, method, method_type, backup, int(time.time()), preserve_mapping_level)
 
     return test_case
 

@@ -2,10 +2,13 @@ from src.component.architecture.strict_ecc import StrictECC
 from src.component.architecture.relaxed_ecc import RelaxedECC
 from src.component.tasks.relaxed_task_graph import RelaxedTaskGraph
 from src.component.tasks.task_graph import TaskGraph
-from src.optimizer.ilp.relaxed_optimizer import RelaxedOptimizer
-from src.optimizer.ilp.strict_optimizer import StrictOptimizer
+from src.optimizer.ilp.iterative_failure.if_relaxed_optimizer import RelaxedOptimizer
+from src.optimizer.ilp.iterative_failure.if_strict_optimizer import StrictOptimizer
 from src.optimizer.sast.relaxedHeuristic import RelaxedSAST
 from src.optimizer.sast.strictHeuristic import StrictSAST
+from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import (
+    TwoStepStrictOptimizer,
+)
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
@@ -16,6 +19,7 @@ import igraph
 import logging
 import copy
 import os.path as path
+
 
 class Runner:
     def __init__(self, config, env_str, deadline):
@@ -53,7 +57,9 @@ class Runner:
             "steps": run_conf["steps"],
             "method": run_conf["optimizer_configs"]["method"],
             "method_type": run_conf["optimizer_configs"]["method_type"],
-            "preserve_mapping_level": run_conf["optimizer_configs"].get("preserve_mapping_level", PreserveMappingLevel.DISABLED),
+            "preserve_mapping_level": run_conf["optimizer_configs"].get(
+                "preserve_mapping_level", PreserveMappingLevel.DISABLED
+            ),
             "backup": max(run_conf["optimizer_configs"].get("backup", 0), 0),
         }
 
@@ -83,19 +89,19 @@ class Runner:
             "STRICT": {
                 "ILP": {
                     "ITERATIVE_FAILURE": StrictOptimizer,
+                    "PRIMARY_BACKUP_TWO_STEPS": TwoStepStrictOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": StrictSAST},
             },
             "RELAXED": {
                 "ILP": {
                     "ITERATIVE_FAILURE": RelaxedOptimizer,
+                    "PRIMARY_BACKUP_TWO_STEPS": TwoStepStrictOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": RelaxedSAST},
             },
         }
-        return optimizers[self.env][method][method_type](
-            self.task_graph, self.ecc, self.opt_timeout
-        )
+        return optimizers[self.env][method][method_type]
 
     def run(self, run_conf, preset_deadline=0.0):
         run_config = self.extract_run_config(run_conf)
@@ -121,7 +127,13 @@ class Runner:
         deadlines = []
         for step in range(len(steps)):
             self.parse_step(steps[step])
-            optimizer = self.get_optimizer(method, method_type)
+
+            result_path = run_conf["optimizer_configs"]["output_dir"]
+            result_path = path.join(result_path, run_conf["steps"][step]["name"])
+
+            optimizer = self.get_optimizer(method, method_type)(
+                self.task_graph, self.ecc, self.opt_timeout, result_path, step == 0
+            )
 
             deadline = optimizer.set_deadline(
                 self.deadline_coeff, preset_deadline=initial_deadline
@@ -141,10 +153,7 @@ class Runner:
             optimizer.pre_map_tasks(fault_free_results, preserve_mapping_level)
             opt_info = optimizer.optimize()
 
-            result_path = run_conf["optimizer_configs"]["output_dir"]
-            result_path = path.join(result_path, run_conf["steps"][step]["name"])
-
-            opt_result = optimizer.get_results(opt_info["status"], opt_info["opt_time"])
+            opt_result = optimizer.get_results(opt_info["status"], opt_info["opt_time"], method, method_type, preserve_mapping_level.value)
 
             optimizer.print_results(opt_result, result_path)
 
