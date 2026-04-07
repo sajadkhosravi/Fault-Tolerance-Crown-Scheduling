@@ -290,42 +290,77 @@ with open(os.path.join(parent_folder, 'data.js'), 'w', encoding='utf-8') as f:
 css_content = r"""
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+/* --- CSS Variables for Light/Dark Theme --- */
+:root {
+    --bg-main: #f8fafc;
+    --bg-card: #ffffff;
+    --bg-panel: rgba(255, 255, 255, 0.98);
+    --bg-hover: rgba(0, 0, 0, 0.03);
+    --bg-item: linear-gradient(to bottom, #ffffff, #f8fafc);
+    --bg-graph: #f1f5f9;
+    --text-heading: #0f172a;
+    --text-main: #334155;
+    --text-muted: #64748b;
+    --border-color: #e2e8f0;
+    --border-light: #cbd5e1;
+    --bg-tooltip: #1e293b;
+    --text-tooltip: #f8fafc;
+    --text-tooltip-strong: #94a3b8;
+}
+
+[data-theme="dark"] {
+    --bg-main: #0f172a;
+    --bg-card: #1e293b;
+    --bg-panel: rgba(30, 41, 59, 0.98);
+    --bg-hover: rgba(255, 255, 255, 0.05);
+    --bg-item: linear-gradient(to bottom, #1e293b, #0f172a);
+    --bg-graph: #020617; 
+    --text-heading: #f8fafc;
+    --text-main: #cbd5e1;
+    --text-muted: #94a3b8;
+    --border-color: #334155;
+    --border-light: #475569;
+    --bg-tooltip: #f8fafc;
+    --text-tooltip: #0f172a;
+    --text-tooltip-strong: #475569;
+}
+
 * { box-sizing: border-box; }
-body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8fafc; margin: 0; padding: 25px; color: #334155; }
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-main); margin: 0; padding: 25px; color: var(--text-main); transition: background-color 0.3s, color 0.3s; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
-h2 { text-align: center; color: #0f172a; margin-bottom: 5px; font-weight: 700; letter-spacing: -0.5px; font-size: 28px; }
-p.subtitle { text-align: center; color: #64748b; margin-top: 0; margin-bottom: 25px; font-size: 15px; font-weight: 400; }
+h2 { text-align: center; color: var(--text-heading); margin-bottom: 5px; font-weight: 700; letter-spacing: -0.5px; font-size: 28px; transition: color 0.3s; }
+p.subtitle { text-align: center; color: var(--text-muted); margin-top: 0; margin-bottom: 25px; font-size: 15px; font-weight: 400; transition: color 0.3s; }
 
-/* --- NEW DASHBOARD HEADER CSS --- */
+/* --- DASHBOARD HEADER CSS --- */
 .dashboard-header { display: flex; gap: 20px; margin-bottom: 25px; align-items: stretch; width: 100%; }
-.dashboard-card { background: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; display: flex; overflow: hidden; }
+.dashboard-card { background: var(--bg-card); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03); border: 1px solid var(--border-color); display: flex; overflow: hidden; transition: background-color 0.3s, border-color 0.3s; }
 
-.summary-card { flex-direction: column; width: 300px; flex-shrink: 0; padding: 16px 20px; }
+.summary-card { flex-direction: column; width: 280px; flex-shrink: 0; padding: 16px 20px; }
 .controls-card { flex: 1; flex-direction: column; justify-content: center; padding: 16px 0; } 
 .legends-card { flex-direction: row; flex-shrink: 0; }
 
 .control-section { width: 100%; padding: 0 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.control-section:first-child { border-bottom: 1px dashed #e2e8f0; padding-bottom: 16px; margin-bottom: 16px; }
+.control-section:first-child { border-bottom: 1px dashed var(--border-color); padding-bottom: 16px; margin-bottom: 16px; }
 
 .legend-section { padding: 16px 20px; display: flex; flex-direction: column; justify-content: flex-start; }
-.legend-section:first-child { border-right: 1px solid #e2e8f0; }
+.legend-section:first-child { border-right: 1px solid var(--border-color); }
 
-.section-heading { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px 0; width: 100%; text-align: left; }
+.section-heading { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px 0; width: 100%; text-align: left; }
 .control-section .section-heading { text-align: center; }
 
 /* --- SYSTEM MANAGER NODE INJECTION PANEL --- */
 #edge-node-controls { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; }
 
-.node-control-item { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; background: linear-gradient(to bottom, #ffffff, #f8fafc); box-shadow: 0 2px 4px rgba(0,0,0,0.02); transition: all 0.3s ease; position: relative; overflow: hidden; min-width: 140px; }
-.node-control-item:hover { transform: translateY(-2px); box-shadow: 0 6px 12px -2px rgba(0,0,0,0.05); border-color: #cbd5e1; }
+.node-control-item { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-item); box-shadow: 0 2px 4px rgba(0,0,0,0.02); transition: all 0.3s ease; position: relative; overflow: hidden; min-width: 140px; }
+.node-control-item:hover { transform: translateY(-2px); box-shadow: 0 6px 12px -2px rgba(0,0,0,0.05); border-color: var(--border-light); }
 .node-control-item.failed-state { background: linear-gradient(to bottom, #fff1f2, #ffe4e6); border-color: #fda4af; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.1); }
 
 .node-info-wrapper { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; width: 100%; justify-content: center; }
-.node-id-badge { color: #334155; font-family: 'Inter', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.5px; }
+.node-id-badge { color: var(--text-heading); font-family: 'Inter', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.5px; transition: color 0.3s; }
 .node-control-item.failed-state .node-id-badge { color: #be123c; }
 
 .status-indicator { display: flex; align-items: center; justify-content: center; padding: 4px 8px; border-radius: 12px; background: #d1fae5; color: #047857; font-size: 10px; font-weight: 700; gap: 4px; text-transform: uppercase; }
@@ -335,7 +370,7 @@ p.subtitle { text-align: center; color: #64748b; margin-top: 0; margin-bottom: 2
 .node-control-item.failed-state .status-dot { background: #e11d48; box-shadow: 0 0 6px #e11d48; animation: pulse 1.5s infinite; }
 
 .sys-btn { width: 100%; padding: 8px; font-size: 11px; font-weight: 700; border-radius: 8px; cursor: pointer; text-transform: uppercase; border: 1px solid transparent; transition: all 0.2s; letter-spacing: 0.5px; }
-.trigger-fail-btn { background: #ffffff; color: #64748b; border-color: #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.trigger-fail-btn { background: var(--bg-card); color: var(--text-muted); border-color: var(--border-color); box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
 .trigger-fail-btn:hover { background: #fef2f2; color: #e11d48; border-color: #fecdd3; }
 .node-control-item.failed-state .trigger-fail-btn { background: #e11d48; color: #ffffff; border-color: #e11d48; opacity: 0.8; pointer-events: none; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
 
@@ -350,42 +385,41 @@ p.subtitle { text-align: center; color: #64748b; margin-top: 0; margin-bottom: 2
     100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
 }
 
-/* Original popup style step-btn for list/crown toggles */
 .step-btn { padding: 6px 12px; font-size: 13px; cursor: pointer; border-radius: 20px; border: 1px solid transparent; transition: all 0.2s ease; font-weight: 600; }
 
 #view-toggles { display: flex; justify-content: center; gap: 20px; margin: 0; align-items: center; }
-.toggle-control { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #475569; font-weight: 600; cursor: pointer; user-select: none; }
+.toggle-control { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-muted); font-weight: 600; cursor: pointer; user-select: none; transition: color 0.3s; }
 .toggle-control input { display: none; }
-.slider { width: 40px; height: 22px; background-color: #cbd5e1; border-radius: 22px; position: relative; transition: 0.3s; flex-shrink: 0; }
+.slider { width: 40px; height: 22px; background-color: var(--border-light); border-radius: 22px; position: relative; transition: 0.3s; flex-shrink: 0; }
 .slider::before { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; left: 3px; bottom: 3px; background-color: white; transition: 0.3s; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 .toggle-control input:checked + .slider { background-color: #3b82f6; }
 .toggle-control input:checked + .slider::before { transform: translateX(18px); }
 
-.legend-item { display: flex; align-items: center; font-size: 13px; color: #334155; font-weight: 500; margin-bottom: 8px; }
+.legend-item { display: flex; align-items: center; font-size: 13px; color: var(--text-main); font-weight: 500; margin-bottom: 8px; transition: color 0.3s; }
 .legend-item:last-child { margin-bottom: 0; }
 .color-box { width: 14px; height: 14px; border-radius: 4px; margin-right: 10px; }
 .line-box { width: 20px; height: 2px; margin-right: 10px; }
-.dashed-box { width: 14px; height: 14px; border-radius: 4px; margin-right: 10px; border: 2px dashed #94a3b8; background-color: #f8fafc; }
+.dashed-box { width: 14px; height: 14px; border-radius: 4px; margin-right: 10px; border: 2px dashed var(--text-muted); background-color: var(--bg-main); transition: border-color 0.3s, background-color 0.3s;}
 
 /* --- MAIN CONTAINERS --- */
 #main-container { display: flex; gap: 20px; width: 100%; height: calc(100vh - 240px); min-height: 650px; }
-.card-wrapper { position: relative; background: #ffffff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 12px; transition: width 0.3s ease; }
+.card-wrapper { position: relative; background: var(--bg-card); border-radius: 16px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 12px; transition: width 0.3s ease, background-color 0.3s, border-color 0.3s; }
 #arch-container-wrapper { width: 60%; height: 100%; }
 #task-container-wrapper { width: 40%; height: 100%; }
 
-#network-graph, #task-graph { width: 100%; flex: 1; border-radius: 10px; background-color: #f1f5f9; border: 1px solid #e2e8f0; overflow: hidden; }
-h3.section-title { margin: 0; color: #0f172a; font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+#network-graph, #task-graph { width: 100%; flex: 1; border-radius: 10px; background-color: var(--bg-graph); border: 1px solid var(--border-color); overflow: hidden; transition: background-color 0.3s, border-color 0.3s; }
+h3.section-title { margin: 0; color: var(--text-heading); font-size: 18px; font-weight: 600; letter-spacing: -0.3px; transition: color 0.3s; }
 
-#summary-panel { width: 100%; background: rgba(255, 255, 255, 0.95); display: flex; flex-direction: column; gap: 5px; }
-#summary-panel h3 { margin-top: 0; margin-bottom: 5px; color: #0f172a; border-bottom: 2px solid #3b82f6; padding-bottom: 8px; font-size: 15px; font-weight: 600; line-height: 1.2; }
+#summary-panel { width: 100%; background: transparent; display: flex; flex-direction: column; gap: 5px; }
+#summary-panel h3 { margin-top: 0; margin-bottom: 5px; color: var(--text-heading); border-bottom: 2px solid #3b82f6; padding-bottom: 8px; font-size: 15px; font-weight: 600; line-height: 1.2; transition: color 0.3s; }
 
 /* --- POPUP INFO PANEL --- */
-#info-panel { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 750px; max-width: 90vw; max-height: 85vh; overflow-y: auto; background-color: rgba(255, 255, 255, 0.98); border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px; padding-bottom: 60px; box-shadow: 0 20px 40px -5px rgba(0,0,0,0.15); z-index: 1000; backdrop-filter: blur(12px); pointer-events: auto; }
-#info-panel h3 { margin-top: 0; margin-bottom: 15px; color: #0f172a; border-bottom: 2px solid #eab308; padding-bottom: 8px; font-size: 16px; font-weight: 600; }
-#info-panel h4 { margin-top: 15px; margin-bottom: 10px; color: #334155; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; font-size: 14px; font-weight: 500; }
+#info-panel { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 750px; max-width: 90vw; max-height: 85vh; overflow-y: auto; background-color: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; padding-bottom: 60px; box-shadow: 0 20px 40px -5px rgba(0,0,0,0.15); z-index: 1000; backdrop-filter: blur(12px); pointer-events: auto; transition: background-color 0.3s, border-color 0.3s; }
+#info-panel h3 { margin-top: 0; margin-bottom: 15px; color: var(--text-heading); border-bottom: 2px solid #eab308; padding-bottom: 8px; font-size: 16px; font-weight: 600; transition: color 0.3s; }
+#info-panel h4 { margin-top: 15px; margin-bottom: 10px; color: var(--text-main); border-bottom: 1px solid var(--border-color); padding-bottom: 5px; font-size: 14px; font-weight: 500; transition: color 0.3s, border-color 0.3s; }
 
-.metric-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #475569; }
-.metric-row span:first-child { font-weight: 600; color: #64748b; }
+.metric-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: var(--text-main); transition: color 0.3s; }
+.metric-row span:first-child { font-weight: 600; color: var(--text-muted); transition: color 0.3s; }
 
 .task-card { border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 13px; transition: 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
 .task-card strong { font-weight: 600; }
@@ -393,18 +427,18 @@ h3.section-title { margin: 0; color: #0f172a; font-size: 18px; font-weight: 600;
 /* CROWN VIEW CSS */
 .crown-container { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; width: 100%; overflow-x: auto; padding-bottom: 10px; }
 .crown-level { display: flex; justify-content: center; gap: 4px; min-width: max-content; align-items: stretch; }
-.crown-group { flex: 1; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px; background: rgba(0,0,0,0.03); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 40px; }
-.crown-group-title { font-size: 11px; color: #475569; font-weight: 800; width: 100%; text-align: center; margin-bottom: 4px; line-height: 1.2; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; }
+.crown-group { flex: 1; border: 1px solid var(--border-light); border-radius: 4px; padding: 4px; background: var(--bg-hover); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 40px; transition: border-color 0.3s, background-color 0.3s;}
+.crown-group-title { font-size: 11px; color: var(--text-muted); font-weight: 800; width: 100%; text-align: center; margin-bottom: 4px; line-height: 1.2; border-bottom: 1px solid var(--border-color); padding-bottom: 2px; transition: color 0.3s, border-color 0.3s;}
 
 .crown-tasks-wrapper { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
-.crown-task { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 3px; font-weight: 600; text-align: center; width: 100%; box-shadow: 0 1px 2px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.4); position: relative; cursor: pointer; overflow: visible; flex-shrink: 0; box-sizing: border-box; transition: all 0.3s ease;}
+.crown-task { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 3px; font-weight: 600; text-align: center; width: 100%; box-shadow: 0 1px 2px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.1); position: relative; cursor: pointer; overflow: visible; flex-shrink: 0; box-sizing: border-box; transition: all 0.3s ease;}
 
 /* GLOBAL TOOLTIP CSS */
-#global-tooltip { position: fixed; background: #1e293b; color: #f8fafc; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; z-index: 999999; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2); pointer-events: none; display: none; transform: translate(-50%, -100%); }
-#global-tooltip strong { color: #94a3b8; font-weight: 600; }
+#global-tooltip { position: fixed; background: var(--bg-tooltip); color: var(--text-tooltip); padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; z-index: 999999; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2); pointer-events: none; display: none; transform: translate(-50%, -100%); transition: background-color 0.3s, color 0.3s;}
+#global-tooltip strong { color: var(--text-tooltip-strong); font-weight: 600; transition: color 0.3s; }
 .crown-task:hover { z-index: 9999; }
 
-.close-btn { float: right; cursor: pointer; color: #94a3b8; font-size: 20px; line-height: 20px; pointer-events: auto; padding: 5px; margin: -5px -5px 0 0; }
+.close-btn { float: right; cursor: pointer; color: var(--text-muted); font-size: 20px; line-height: 20px; pointer-events: auto; padding: 5px; margin: -5px -5px 0 0; transition: color 0.3s; }
 .close-btn:hover { color: #ef4444; }
 
 .show-arch-only #arch-container-wrapper { width: 100% !important; }
@@ -458,6 +492,27 @@ var task_network = new vis.Network(document.getElementById("task-graph"), {nodes
     nodes: { font: { color: '#1565c0', face: 'Tahoma' } }, interaction: { hover: true, zoomView: true, dragView: true }
 });
 
+// THEME TOGGLE LOGIC
+window.toggleTheme = function(isDark) {
+    if (isDark) {
+        document.body.setAttribute('data-theme', 'dark');
+        localStorage.setItem('theme', 'dark');
+    } else {
+        document.body.removeAttribute('data-theme');
+        localStorage.setItem('theme', 'light');
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark') {
+        let el = document.getElementById('toggle-theme');
+        if (el) el.checked = true;
+        document.body.setAttribute('data-theme', 'dark');
+    }
+});
+
+// Global Tooltip Handlers
 window.showGlobalTooltip = function(e, content) {
     var tooltip = document.getElementById('global-tooltip');
     tooltip.innerHTML = content;
@@ -510,7 +565,7 @@ window.updateViews = function() {
 window.initControlPanel = function() {
     let baseStep = stepNames.find(s => {
         let failedNode = stepsData[s].summary.failed_node;
-        return failedNode === null || failedNode === undefined;
+        return failedNode === null || failedNode === undefined || isNaN(failedNode);
     }) || stepNames[0];
     
     let baseData = stepsData[baseStep];
@@ -546,7 +601,7 @@ window.initControlPanel = function() {
     controlsHtml += '</div>';
     
     if (edgeArr.length === 0) {
-        controlsHtml = '<div style="color: #94a3b8; font-size: 13px; padding: 15px; text-align: center;">No Edge Node scenarios available.</div>';
+        controlsHtml = '<div style="color: var(--text-muted); font-size: 13px; padding: 15px; text-align: center;">No Edge Node scenarios available.</div>';
     } else {
         if (baseStep) {
             controlsHtml += `
@@ -578,7 +633,7 @@ window.loadStep = function(stepName) {
     });
     
     // Apply failed state
-    if (failedNode !== null && failedNode !== undefined) {
+    if (failedNode !== null && failedNode !== undefined && !isNaN(failedNode)) {
         let activeItem = document.getElementById('control-item-' + failedNode);
         if (activeItem) {
             activeItem.classList.add('failed-state');
@@ -589,7 +644,7 @@ window.loadStep = function(stepName) {
         }
     }
     
-    let titleContext = (failedNode === null || failedNode === undefined) ? "Fault-Free Baseline" : "Node " + failedNode + " Failed";
+    let titleContext = (failedNode === null || failedNode === undefined || isNaN(failedNode)) ? "Fault-Free Baseline" : "Node " + failedNode + " Failed";
     document.getElementById('current-step-title').innerText = "Physical Architecture (" + titleContext + ") - " + stepName;
     
     document.getElementById('info-panel').style.display = 'none';
@@ -607,17 +662,16 @@ window.loadStep = function(stepName) {
     var sum = data.summary;
     var summaryHtml = `
         <div class='metric-row'><span>Status:</span> <span style="color: #27ae60; font-weight:bold; text-transform: uppercase;">${sum.status}</span></div>
-        <div class='metric-row'><span>Method:</span> <span>${sum.method} <span style="font-size:10px; color:#94a3b8;">(${sum.method_type})</span></span></div>
+        <div class='metric-row'><span>Method:</span> <span><span style="color: var(--text-heading); font-weight:600;">${sum.method}</span> <span style="font-size:10px; color:var(--text-muted);">(${sum.method_type})</span></span></div>
         <div class='metric-row'><span>Preserve Mapping:</span> <span>${sum.preserve_mapping_level}</span></div>
         <div class='metric-row'><span>Time:</span> <span>${parseFloat(sum.time).toFixed(4)} s</span></div>
         <div class='metric-row'><span>Deadline:</span> <span>${parseFloat(sum.deadline).toFixed(2)} s</span></div>
         <div class='metric-row'><span>Objective Value:</span> <span>${parseFloat(sum.objective_value).toFixed(2)}</span></div>
-        <div style="margin: 8px 0; border-top: 1px solid #e2e8f0;"></div>
+        <div style="margin: 8px 0; border-top: 1px solid var(--border-color);"></div>
         <div class='metric-row'><span>Overall Energy:</span> <span>${parseFloat(sum.overall).toFixed(2)}</span></div>
         <div class='metric-row'><span>Computation:</span> <span>${parseFloat(sum.computation).toFixed(2)}</span></div>
         <div class='metric-row'><span>Communication:</span> <span>${parseFloat(sum.communication).toFixed(2)}</span></div>
         <div class='metric-row'><span>Base Energy:</span> <span>${parseFloat(sum.base_energy).toFixed(2)}</span></div>
-        <div class='metric-row'><span>Power:</span> <span>${parseFloat(sum.power).toFixed(2)}</span></div>
     `;
     document.getElementById('summary-content').innerHTML = summaryHtml;
 };
@@ -656,7 +710,7 @@ window.renderNodeDetails = function(nodeId) {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 2px solid #eab308; padding-bottom: 8px;">
             <h3 style="margin: 0; border: none; padding: 0;">Node ${nodeId} Details</h3>
             <div style="display: flex; align-items: center; gap: 20px;">
-                <label class="toggle-control" style="font-size: 13px; margin: 0; padding-right: 15px; border-right: 1px solid #cbd5e1;" title="Scale tasks by Execution Time">
+                <label class="toggle-control" style="font-size: 13px; margin: 0; padding-right: 15px; border-right: 1px solid var(--border-light);" title="Scale tasks by Execution Time">
                     <input type="checkbox" onchange="window.isExecutionTimeView = this.checked; window.reRenderCurrentNode();" ${isProportional ? "checked" : ""}>
                     <span class="slider"></span>
                     Execution Time
@@ -697,14 +751,14 @@ window.renderNodeDetails = function(nodeId) {
             let taskEnergy = tasks[i].energy || 0;
             let pBarColor = lightness < 60 ? '#ffffff' : '#3b82f6';
 
-            html += "<div class='task-card' style='background-color: " + bgColor + "; border: 1px solid #ffcdd2;'>" +
-                        "<div style='color: " + textColor + "'><strong>Task ID:</strong> " + tasks[i].task + taskName + "</div>" +
-                        "<div style='color: " + textColor + "'><strong>Type:</strong> " + taskType + "</div>" +
-                        "<div style='color: " + textColor + "'><strong>Core Group:</strong> " + tasks[i].group + "</div>" +
-                        "<div style='color: " + textColor + "'><strong>Frequency:</strong> " + tasks[i].frequency + " / " + maxLevel + "</div>" +
-                        "<div style='color: " + textColor + "; margin-top: 4px;'><strong>Execution Time:</strong> " + execTime.toFixed(4) + "s (" + execRatio + "% of Deadline)</div>" +
-                        "<div style='color: " + textColor + "; margin-top: 4px;'><strong>Energy Consumed:</strong> " + taskEnergy.toFixed(4) + " J</div>" +
-                        "<div style='width: 100%; background-color: rgba(0,0,0,0.1); border-radius: 4px; height: 6px; margin-top: 6px;'><div style='width: " + execRatio + "%; background-color: " + pBarColor + "; height: 100%; border-radius: 4px;'></div></div>" +
+            html += "<div class='task-card' style='background-color: var(--bg-card); border: 1px solid var(--border-color);'>" +
+                        "<div style='color: var(--text-heading);'><strong>Task ID:</strong> " + tasks[i].task + taskName + "</div>" +
+                        "<div style='color: var(--text-heading);'><strong>Type:</strong> " + taskType + "</div>" +
+                        "<div style='color: var(--text-heading);'><strong>Core Group:</strong> " + tasks[i].group + "</div>" +
+                        "<div style='color: var(--text-heading);'><strong>Frequency:</strong> " + tasks[i].frequency + " / " + maxLevel + "</div>" +
+                        "<div style='color: var(--text-heading); margin-top: 4px;'><strong>Execution Time:</strong> " + execTime.toFixed(4) + "s (" + execRatio + "% of Deadline)</div>" +
+                        "<div style='color: var(--text-heading); margin-top: 4px;'><strong>Energy Consumed:</strong> " + taskEnergy.toFixed(4) + " J</div>" +
+                        "<div style='width: 100%; background-color: rgba(0,0,0,0.1); border-radius: 4px; height: 6px; margin-top: 6px;'><div style='width: " + execRatio + "%; background-color: #3b82f6; height: 100%; border-radius: 4px;'></div></div>" +
                      "</div>";
         }
     } else {
@@ -769,7 +823,7 @@ window.renderNodeDetails = function(nodeId) {
                 
                 html += "</div></div>"; 
                 if (level === maxHierarchyLevel) {
-                    html += "<div style='display: flex; justify-content: center; margin-top: 2px;' title='CPU Core'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='4' width='16' height='16' rx='2' ry='2'></rect><rect x='9' y='9' width='6' height='6'></rect><line x1='9' y1='1' x2='9' y2='4'></line><line x1='15' y1='1' x2='15' y2='4'></line><line x1='9' y1='20' x2='9' y2='23'></line><line x1='15' y1='20' x2='15' y2='23'></line><line x1='20' y1='9' x2='23' y2='9'></line><line x1='20' y1='14' x2='23' y2='14'></line><line x1='1' y1='9' x2='4' y2='9'></line><line x1='1' y1='14' x2='4' y2='14'></line></svg></div>";
+                    html += "<div style='display: flex; justify-content: center; margin-top: 2px;' title='CPU Core'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='4' width='16' height='16' rx='2' ry='2'></rect><rect x='9' y='9' width='6' height='6'></rect><line x1='9' y1='1' x2='9' y2='4'></line><line x1='15' y1='1' x2='15' y2='4'></line><line x1='9' y1='20' x2='9' y2='23'></line><line x1='15' y1='20' x2='15' y2='23'></line><line x1='20' y1='9' x2='23' y2='9'></line><line x1='20' y1='14' x2='23' y2='14'></line><line x1='1' y1='9' x2='4' y2='9'></line><line x1='1' y1='14' x2='4' y2='14'></line></svg></div>";
                 }
                 html += "</div>"; 
             }
@@ -830,8 +884,8 @@ arch_network.on("click", function (params) {
             html += "<h4>Communication Details</h4>";
             
             comms.forEach(c => {
-                html += "<div class='task-card' style='background-color: #fdfdfd; border: 1px solid #dcdde1; margin-bottom: 5px; padding: 8px;'>";
-                html += "<div style='color: #2c3e50;'><strong>Task " + c.src_task + " &rarr; Task " + c.target_task + "</strong></div>";
+                html += "<div class='task-card' style='background-color: var(--bg-card); border: 1px solid var(--border-color); margin-bottom: 5px; padding: 8px;'>";
+                html += "<div style='color: var(--text-heading);'><strong>Task " + c.src_task + " &rarr; Task " + c.target_task + "</strong></div>";
                 html += "<div style='color: #e84118; margin-top: 5px;'><strong>Weight: " + c.weight.toFixed(4) + "</strong></div>";
                 html += "</div>";
             });
@@ -878,7 +932,10 @@ arch_network.on("click", function (params) {
 // Initialize on Load
 if(stepNames.length > 0) {
     window.initControlPanel();
-    let baseStep = stepNames.find(s => stepsData[s].summary.failed_node === null || stepsData[s].summary.failed_node === undefined) || stepNames[0];
+    let baseStep = stepNames.find(s => {
+        let failedNode = stepsData[s].summary.failed_node;
+        return failedNode === null || failedNode === undefined || isNaN(failedNode);
+    }) || stepNames[0];
     loadStep(baseStep);
 } else {
     document.getElementById('step-controls').innerHTML = "<p style='color:red;'>No Step data found!</p>";
@@ -956,6 +1013,12 @@ html_content = r"""<!DOCTYPE html>
                         <input type="checkbox" id="toggle-summary" checked onchange="updateViews()">
                         <span class="slider"></span>
                         Summary Info
+                    </label>
+                    <div style="width: 1px; height: 24px; background: var(--border-light); margin: 0 10px;"></div>
+                    <label class="toggle-control" title="Toggle Light/Dark Theme">
+                        <input type="checkbox" id="toggle-theme" onchange="toggleTheme(this.checked)">
+                        <span class="slider" style="background-color: var(--border-light);"></span>
+                        Dark Mode
                     </label>
                 </div>
             </div>
