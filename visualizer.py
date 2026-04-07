@@ -617,6 +617,7 @@ window.loadStep = function(stepName) {
         <div class='metric-row'><span>Computation:</span> <span>${parseFloat(sum.computation).toFixed(2)}</span></div>
         <div class='metric-row'><span>Communication:</span> <span>${parseFloat(sum.communication).toFixed(2)}</span></div>
         <div class='metric-row'><span>Base Energy:</span> <span>${parseFloat(sum.base_energy).toFixed(2)}</span></div>
+        <div class='metric-row'><span>Power:</span> <span>${parseFloat(sum.power).toFixed(2)}</span></div>
     `;
     document.getElementById('summary-content').innerHTML = summaryHtml;
 };
