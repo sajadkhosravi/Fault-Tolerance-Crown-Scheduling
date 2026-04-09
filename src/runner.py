@@ -6,9 +6,8 @@ from src.optimizer.ilp.iterative_failure.if_relaxed_optimizer import RelaxedOpti
 from src.optimizer.ilp.iterative_failure.if_strict_optimizer import StrictOptimizer
 from src.optimizer.sast.relaxedHeuristic import RelaxedSAST
 from src.optimizer.sast.strictHeuristic import StrictSAST
-from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import (
-    TwoStepStrictOptimizer,
-)
+from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoStepStrictOptimizer
+from src.optimizer.ilp.primary_backup_two_steps.ts_relaxed_optimizer import TwoStepRelaxedOptimizer
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
@@ -96,7 +95,7 @@ class Runner:
             "RELAXED": {
                 "ILP": {
                     "ITERATIVE_FAILURE": RelaxedOptimizer,
-                    "PRIMARY_BACKUP_TWO_STEPS": TwoStepStrictOptimizer,
+                    "PRIMARY_BACKUP_TWO_STEPS": TwoStepRelaxedOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": RelaxedSAST},
             },

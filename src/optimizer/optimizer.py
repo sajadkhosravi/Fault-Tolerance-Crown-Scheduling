@@ -1,4 +1,5 @@
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 
 import math
 import os
@@ -25,6 +26,9 @@ class Optimizer:
         self.deadline = 0.0
 
     def initialize_variables(self, last_round_results):
+        pass
+
+    def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
         pass
 
     # Returns width of group

@@ -1,8 +1,8 @@
-from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import StrictOptimizer
+from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoStepsStrictOptimizer
 import gurobipy as grb
 
 
-class RelaxedOptimizer(StrictOptimizer):
+class TwoStepsRelaxedOptimizer(TwoStepsStrictOptimizer):
 
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
         super().__init__(task_graph, ecc, timeout, result_path, is_first_step=True)

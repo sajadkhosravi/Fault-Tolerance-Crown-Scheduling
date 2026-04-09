@@ -2,7 +2,7 @@ from src.optimizer.ilp.iterative_failure.if_strict_optimizer import StrictOptimi
 import gurobipy as grb
 
 
-class RelaxedOptimizer(StrictOptimizer):
+class TwoStepRelaxedOptimizer(StrictOptimizer):
 
     def __init__(self, task_graph, ecc, timeout):
         super().__init__(task_graph, ecc, timeout)

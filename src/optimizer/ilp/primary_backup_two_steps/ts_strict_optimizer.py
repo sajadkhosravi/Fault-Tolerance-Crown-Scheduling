@@ -10,7 +10,7 @@ import logging
 import os
 
 
-class TwoStepStrictOptimizer(Optimizer):
+class TwoStepsStrictOptimizer(Optimizer):
 
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
         super().__init__(task_graph, ecc)
