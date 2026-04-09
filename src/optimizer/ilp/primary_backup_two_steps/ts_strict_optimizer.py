@@ -1,5 +1,6 @@
 from src.optimizer.optimizer import Optimizer
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import TaskStatus
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 from src.optimizer.optimizer import Optimizer
@@ -779,13 +780,16 @@ class TwoStepsStrictOptimizer(Optimizer):
                     "task",
                     "task_name",
                     "task_type",
+                    "replica",
                     "group",
                     "frequency",
                     "energy",
                     "execution_time",
+                    "status",
                 ]
             )
             for i in range(self.task_graph.num_tasks):
+                replica_status = TaskStatus.ACTIVE.value if replicas_mapping[i] == 0 else TaskStatus.DEACTIVATED.value
                 task_mapping_output_df.loc[i] = [
                     node_mapping[i],
                     self.ecc.nodes[node_mapping[i]].layer,
@@ -793,10 +797,12 @@ class TwoStepsStrictOptimizer(Optimizer):
                     i,
                     self.task_graph.tasks[i].name,
                     self.task_graph.tasks[i].type,
+                    replicas_mapping[i],
                     group_mapping[i],
                     assigned_freqs[i],
                     task_energies[i],
                     task_runtimes[i],
+                    replica_status,
                 ]
 
             edge_mapping_output_df = pd.DataFrame(

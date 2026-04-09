@@ -33,3 +33,8 @@ class EnvironmentSize(Enum):
     LARGE = "LARGE"
     MEDIUM = "MEDIUM"
     SMALL = "SMALL"
+
+class TaskStatus(Enum):
+    ACTIVE = "ACTIVE"
+    DEACTIVATED = "DEACTIVATED"
+    FAILED = "FAILED"

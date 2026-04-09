@@ -1,5 +1,6 @@
 from src.optimizer.optimizer import Optimizer
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import TaskStatus
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 import gurobipy as grb
@@ -517,9 +518,7 @@ class StrictOptimizer(Optimizer):
 
         return {"status": status, "opt_time": optimization_time}
 
-    def get_results(
-        self, status, opt_time, method, method_type, preserve_mapping_level
-    ):
+    def get_results(self, status, opt_time, method, method_type, preserve_mapping_level):
         num_nodes = self.ecc.get_num_nodes()
         timeout = False
         if status == OPT_STATUS.TIMEOUT:
@@ -542,7 +541,6 @@ class StrictOptimizer(Optimizer):
                     return {
                         "status": OPT_STATUS.TIMEOUT,
                         "opt_time_df": time_df,
-                        "objective_value": [0.0],
                         "deadline": [self.deadline],
                         "method": [method],
                         "method_type": [method_type],
@@ -604,15 +602,19 @@ class StrictOptimizer(Optimizer):
             node_mapping = mapping_df["node"].tolist()
             group_mapping = mapping_df["group"].tolist()
             assigned_freqs = mapping_df["frequency"].tolist()
+            replicas_mapping = mapping_df["replica"].tolist()
             total_task_energy = 0.0
             for i in range(self.task_graph.num_tasks):
-                total_task_energy += self.ecc.nodes[node_mapping[i]].get_task_energy(
-                    group_mapping[i],
-                    self.task_graph.tasks[i].workload,
-                    self.task_graph.tasks[i].max_width,
-                    self.task_graph.tasks[i].type,
-                    assigned_freqs[i],
-                )
+                if replicas_mapping[i] == 0:
+                    total_task_energy += self.ecc.nodes[
+                        node_mapping[i]
+                    ].get_task_energy(
+                        group_mapping[i],
+                        self.task_graph.tasks[i].workload,
+                        self.task_graph.tasks[i].max_width,
+                        self.task_graph.tasks[i].type,
+                        assigned_freqs[i],
+                    )
 
             comm_source_nodes = y_df_exp["link_source"].tolist()
             comm_target_nodes = y_df_exp["link_target"].tolist()
@@ -698,13 +700,16 @@ class StrictOptimizer(Optimizer):
                     "task",
                     "task_name",
                     "task_type",
+                    "replica",
                     "group",
                     "frequency",
                     "energy",
                     "execution_time",
+                    "status",
                 ]
             )
             for i in range(self.task_graph.num_tasks):
+                replica_status = TaskStatus.ACTIVE.value if replicas_mapping[i] == 0 else TaskStatus.DEACTIVATED.value
                 task_mapping_output_df.loc[i] = [
                     node_mapping[i],
                     self.ecc.nodes[node_mapping[i]].layer,
@@ -712,10 +717,12 @@ class StrictOptimizer(Optimizer):
                     i,
                     self.task_graph.tasks[i].name,
                     self.task_graph.tasks[i].type,
+                    replicas_mapping[i],
                     group_mapping[i],
                     assigned_freqs[i],
                     task_energies[i],
                     task_runtimes[i],
+                    replica_status,
                 ]
 
             edge_mapping_output_df = pd.DataFrame(
@@ -786,6 +793,7 @@ class StrictOptimizer(Optimizer):
                     "method": [method],
                     "method_type": [method_type],
                     "preserve_mapping_level": [preserve_mapping_level],
+
                 }
             )
             return {

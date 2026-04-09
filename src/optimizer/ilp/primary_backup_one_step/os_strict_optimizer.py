@@ -518,8 +518,7 @@ class OneStepStrictOptimizer(Optimizer):
                 self.x_vars, orient="index", columns=["variable_object"]
             )
             opt_df.index = pd.MultiIndex.from_tuples(
-                opt_df.index, names=["task", "replica",
-                                     "node", "group", "frequency"]
+                opt_df.index, names=["task", "replica", "node", "group", "frequency"]
             )
             opt_df.reset_index(inplace=True)
             opt_df["solution_value"] = opt_df["variable_object"].apply(
@@ -545,16 +544,14 @@ class OneStepStrictOptimizer(Optimizer):
                 ],
             )
             y_df.reset_index(inplace=True)
-            y_df["solution_value"] = y_df["variable_object"].apply(
-                lambda item: item.X)
+            y_df["solution_value"] = y_df["variable_object"].apply(lambda item: item.X)
             y_df.drop(columns=["variable_object"], inplace=True)
             y_df_exp = y_df[y_df.solution_value > 0.5]
 
             z_df = pd.DataFrame.from_dict(
                 self.z_vars, orient="index", columns=["variable_object"]
             )
-            z_df["solution_value"] = z_df["variable_object"].apply(
-                lambda item: item.X)
+            z_df["solution_value"] = z_df["variable_object"].apply(lambda item: item.X)
             z_df.drop(columns=["variable_object"], inplace=True)
 
             active_nodes = z_df["solution_value"].tolist()
@@ -563,8 +560,7 @@ class OneStepStrictOptimizer(Optimizer):
             nodes_base_energies = [0.0] * num_nodes
             for i in range(len(active_nodes)):
                 nodes_base_energies[i] = (
-                    self.ecc.nodes[i].get_base_power(
-                    ) * self.deadline * active_nodes[i]
+                    self.ecc.nodes[i].get_base_power() * self.deadline * active_nodes[i]
                 )
                 total_node_energy += nodes_base_energies[i]
                 if active_nodes[i] == 0 and self.ecc.nodes[i].status != NodeStatus.FAILED:
@@ -671,13 +667,16 @@ class OneStepStrictOptimizer(Optimizer):
                     "task",
                     "task_name",
                     "task_type",
+                    "replica",
                     "group",
                     "frequency",
                     "energy",
                     "execution_time",
+                    "status",
                 ]
             )
             for i in range(self.task_graph.num_tasks):
+                replica_status = TaskStatus.ACTIVE.value if replicas_mapping[i] == 0 else TaskStatus.DEACTIVATED.value
                 task_mapping_output_df.loc[i] = [
                     node_mapping[i],
                     self.ecc.nodes[node_mapping[i]].layer,
@@ -685,10 +684,12 @@ class OneStepStrictOptimizer(Optimizer):
                     i,
                     self.task_graph.tasks[i].name,
                     self.task_graph.tasks[i].type,
+                    replicas_mapping[i],
                     group_mapping[i],
                     assigned_freqs[i],
                     task_energies[i],
                     task_runtimes[i],
+                    replica_status,
                 ]
 
             edge_mapping_output_df = pd.DataFrame(
@@ -770,3 +771,4 @@ class OneStepStrictOptimizer(Optimizer):
                 "method_type": [method_type],
                 "preserve_mapping_level": [preserve_mapping_level],
             }
+
