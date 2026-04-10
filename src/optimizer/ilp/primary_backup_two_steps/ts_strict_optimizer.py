@@ -571,7 +571,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                             k,
                         )
                         * self.x_vars[j, r, u, i, k]
-                        * self.ecc.nodes[u].failure_rate
+                        * (self.ecc.nodes[u].failure_rate ** r)
                         for u in self.set_U
                         for i in self.sets_I[u]
                         for k in self.sets_K[u]

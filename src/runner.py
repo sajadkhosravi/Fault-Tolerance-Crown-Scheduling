@@ -8,6 +8,8 @@ from src.optimizer.sast.relaxedHeuristic import RelaxedSAST
 from src.optimizer.sast.strictHeuristic import StrictSAST
 from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoStepsStrictOptimizer
 from src.optimizer.ilp.primary_backup_two_steps.ts_relaxed_optimizer import TwoStepsRelaxedOptimizer
+from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneStepStrictOptimizer
+from src.optimizer.ilp.primary_backup_one_step.os_relaxed_optimizer import OneStepRelaxedOptimizer
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
@@ -89,6 +91,7 @@ class Runner:
                 "ILP": {
                     "ITERATIVE_FAILURE": StrictOptimizer,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsStrictOptimizer,
+                    "PRIMARY_BACKUP_ONE_STEP": OneStepStrictOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": StrictSAST},
             },
@@ -96,6 +99,7 @@ class Runner:
                 "ILP": {
                     "ITERATIVE_FAILURE": RelaxedOptimizer,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsRelaxedOptimizer,
+                    "PRIMARY_BACKUP_ONE_STEP": OneStepRelaxedOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": RelaxedSAST},
             },

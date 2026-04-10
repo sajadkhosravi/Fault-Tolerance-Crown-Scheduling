@@ -8,9 +8,15 @@ from data.test_cases.SDE.iterative_failure.large_relaxed_env import SDETestCase 
 from data.test_cases.SDE.primary_backup_two_steps.small_strict_env import SDETestCase as PBTSStrictSmallSDETestCase
 from data.test_cases.SDE.primary_backup_two_steps.medium_strict_env import SDETestCase as PBTSStrictMediumSDETestCase
 from data.test_cases.SDE.primary_backup_two_steps.large_strict_env import SDETestCase as PBTSStrictLargeSDETestCase
-from data.test_cases.SDE.primary_backup_two_steps.small_relaxed_env import SDETestCase as PBTSSmallSDETestCase
-from data.test_cases.SDE.primary_backup_two_steps.medium_relaxed_env import SDETestCase as PBTSMediumSDETestCase
-from data.test_cases.SDE.primary_backup_two_steps.large_relaxed_env import SDETestCase as PBTSLargeSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.small_relaxed_env import SDETestCase as PBTSRelaxedSmallSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.medium_relaxed_env import SDETestCase as PBTSRelaxedMediumSDETestCase
+from data.test_cases.SDE.primary_backup_two_steps.large_relaxed_env import SDETestCase as PBTSRelaxedLargeSDETestCase
+from data.test_cases.SDE.primary_backup_one_step.small_strict_env import SDETestCase as PBOSStrictSmallSDETestCase
+from data.test_cases.SDE.primary_backup_one_step.medium_strict_env import SDETestCase as PBOSStrictMediumSDETestCase
+from data.test_cases.SDE.primary_backup_one_step.large_strict_env import SDETestCase as PBOSStrictLargeSDETestCase
+from data.test_cases.SDE.primary_backup_one_step.small_relaxed_env import SDETestCase as PBOSRelaxedSmallSDETestCase
+from data.test_cases.SDE.primary_backup_one_step.medium_relaxed_env import SDETestCase as PBOSRelaxedMediumSDETestCase
+from data.test_cases.SDE.primary_backup_one_step.large_relaxed_env import SDETestCase as PBOSRelaxedLargeSDETestCase
 from src.optimizer.optimizer_enums import Algorithm, EnvironmentSize, EnvironmentType, MappingLevel, Method
 from src.runner import Runner
 
@@ -71,9 +77,21 @@ def load_test_case(env_type, env_size, deadline, method, method_type, backup=0, 
                 "SMALL": PBTSStrictSmallSDETestCase,
             },
             "RELAXED": {
-                "LARGE": PBTSLargeSDETestCase,
-                "MEDIUM": PBTSMediumSDETestCase,
-                "SMALL": PBTSSmallSDETestCase,
+                "LARGE": PBTSRelaxedLargeSDETestCase,
+                "MEDIUM": PBTSRelaxedMediumSDETestCase,
+                "SMALL": PBTSRelaxedSmallSDETestCase,
+            },
+        },
+        "PRIMARY_BACKUP_ONE_STEP": {
+            "STRICT": {
+                "LARGE": PBOSStrictLargeSDETestCase,
+                "MEDIUM": PBOSStrictMediumSDETestCase,
+                "SMALL": PBOSStrictSmallSDETestCase,
+            },
+            "RELAXED": {
+                "LARGE": PBOSRelaxedLargeSDETestCase,
+                "MEDIUM": PBOSRelaxedMediumSDETestCase,
+                "SMALL": PBOSRelaxedSmallSDETestCase,
             },
         },
     }

@@ -2,6 +2,7 @@ from src.optimizer.optimizer import Optimizer
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
+from src.optimizer.optimizer_enums import TaskStatus
 from src.optimizer.optimizer import Optimizer
 import gurobipy as grb
 import pandas as pd
@@ -31,10 +32,7 @@ class OneStepStrictOptimizer(Optimizer):
         self.sets_I = [range(1, node.num_core_groups + 1)
                        for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
-        if self.is_first_step:
-            backup_replicas = 1
-        else:
-            backup_replicas = self.task_graph.backup + 1
+        backup_replicas = self.task_graph.backup + 1
         self.set_R = [backup_replicas for _ in range(
             0, self.task_graph.num_tasks)]
         self.sets_K = [range(0, len(node.frequencies))
@@ -458,7 +456,7 @@ class OneStepStrictOptimizer(Optimizer):
                         k,
                     )
                     * self.x_vars[j, r, u, i, k]
-                    * self.ecc.nodes[u].failure_rate
+                    * (self.ecc.nodes[u].failure_rate ** r)
                     for u in self.set_U
                     for i in self.sets_I[u]
                     for k in self.sets_K[u]
@@ -566,20 +564,21 @@ class OneStepStrictOptimizer(Optimizer):
                 if active_nodes[i] == 0 and self.ecc.nodes[i].status != NodeStatus.FAILED:
                     self.ecc.nodes[i].status = NodeStatus.OFF
 
+            task_ids = mapping_df["task"].tolist()
             node_mapping = mapping_df["node"].tolist()
             group_mapping = mapping_df["group"].tolist()
             assigned_freqs = mapping_df["frequency"].tolist()
             replicas_mapping = mapping_df["replica"].tolist()
             total_task_energy = 0.0
-            for i in range(self.task_graph.num_tasks):
+            for i in range(len(task_ids)):
                 if replicas_mapping[i] == 0:
                     total_task_energy += self.ecc.nodes[
                         node_mapping[i]
                     ].get_task_energy(
                         group_mapping[i],
-                        self.task_graph.tasks[i].workload,
-                        self.task_graph.tasks[i].max_width,
-                        self.task_graph.tasks[i].type,
+                        self.task_graph.tasks[task_ids[i]].workload,
+                        self.task_graph.tasks[task_ids[i]].max_width,
+                        self.task_graph.tasks[task_ids[i]].type,
                         assigned_freqs[i],
                     )
 
@@ -605,23 +604,25 @@ class OneStepStrictOptimizer(Optimizer):
             node_computational_energies = [0.0] * num_nodes
             task_energies = [0.0] * self.task_graph.num_tasks
             task_runtimes = [0.0] * self.task_graph.num_tasks
-            for i in range(self.task_graph.num_tasks):
+            for i in range(len(task_ids)):
                 task_energy = self.ecc.nodes[node_mapping[i]].get_task_energy(
                     group_mapping[i],
-                    self.task_graph.tasks[i].workload,
-                    self.task_graph.tasks[i].max_width,
-                    self.task_graph.tasks[i].type,
+                    self.task_graph.tasks[task_ids[i]].workload,
+                    self.task_graph.tasks[task_ids[i]].max_width,
+                    self.task_graph.tasks[task_ids[i]].type,
                     assigned_freqs[i],
                 )
                 node_computational_energies[node_mapping[i]] += task_energy
                 task_energies[i] = task_energy
                 task_runtimes[i] = self.ecc.nodes[node_mapping[i]].get_task_runtime(
                     group_mapping[i],
-                    self.task_graph.tasks[i].workload,
-                    self.task_graph.tasks[i].max_width,
-                    self.task_graph.tasks[i].type,
+                    self.task_graph.tasks[task_ids[i]].workload,
+                    self.task_graph.tasks[task_ids[i]].max_width,
+                    self.task_graph.tasks[task_ids[i]].type,
                     assigned_freqs[i],
                 )
+
+            #TODO: update from here, need to address backup tasks data.
 
             node_energies = [0.0] * num_nodes
             for i in range(num_nodes):
@@ -676,6 +677,9 @@ class OneStepStrictOptimizer(Optimizer):
                 ]
             )
             for i in range(self.task_graph.num_tasks):
+                for r in range(self.set_R[i]):
+                    if self.x_vars[i, r, node_mapping[i], group_mapping[i], assigned_freqs[i]].X < 0.5:
+                        break
                 replica_status = TaskStatus.ACTIVE.value if replicas_mapping[i] == 0 else TaskStatus.DEACTIVATED.value
                 task_mapping_output_df.loc[i] = [
                     node_mapping[i],
