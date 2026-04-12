@@ -568,42 +568,29 @@ class OneStepStrictOptimizer(Optimizer):
             node_mapping = mapping_df["node"].tolist()
             group_mapping = mapping_df["group"].tolist()
             assigned_freqs = mapping_df["frequency"].tolist()
-            replicas_mapping = mapping_df["replica"].tolist()
+            replicas_ids = mapping_df["replica"].tolist()
             total_task_energy = 0.0
-            for i in range(len(task_ids)):
-                if replicas_mapping[i] == 0:
-                    total_task_energy += self.ecc.nodes[
-                        node_mapping[i]
-                    ].get_task_energy(
-                        group_mapping[i],
-                        self.task_graph.tasks[task_ids[i]].workload,
-                        self.task_graph.tasks[task_ids[i]].max_width,
-                        self.task_graph.tasks[task_ids[i]].type,
-                        assigned_freqs[i],
-                    )
-
-            comm_source_nodes = y_df_exp["link_source"].tolist()
-            comm_target_nodes = y_df_exp["link_target"].tolist()
-            comm_source_edges = y_df_exp["edge_source"].tolist()
-            comm_target_edges = y_df_exp["edge_target"].tolist()
-            total_comm_energy = 0.0
-            comm_node_energies = [0.0] * num_nodes
-
-            for i in range(len(comm_source_nodes)):
-                consumed_energy = self.ecc.get_comm_energy(
-                    comm_source_nodes[i],
-                    comm_target_nodes[i],
-                    self.task_graph.edges[
-                        (comm_source_edges[i], comm_target_edges[i])
-                    ].weight,
-                )
-                comm_node_energies[comm_source_nodes[i]] += consumed_energy / 2
-                comm_node_energies[comm_target_nodes[i]] += consumed_energy / 2
-                total_comm_energy += consumed_energy
-
             node_computational_energies = [0.0] * num_nodes
-            task_energies = [0.0] * self.task_graph.num_tasks
-            task_runtimes = [0.0] * self.task_graph.num_tasks
+            task_energies = [0.0] * len(task_ids)
+            task_runtimes = [0.0] * len(task_ids)
+
+            task_mapping_output_df = pd.DataFrame(
+                columns=[
+                    "node",
+                    "node_layer",
+                    "instance",
+                    "task",
+                    "task_name",
+                    "task_type",
+                    "replica",
+                    "group",
+                    "frequency",
+                    "energy",
+                    "execution_time",
+                    "status",
+                ]
+            )
+
             for i in range(len(task_ids)):
                 task_energy = self.ecc.nodes[node_mapping[i]].get_task_energy(
                     group_mapping[i],
@@ -622,7 +609,79 @@ class OneStepStrictOptimizer(Optimizer):
                     assigned_freqs[i],
                 )
 
-            #TODO: update from here, need to address backup tasks data.
+                replica_status = TaskStatus.ACTIVE.value if replicas_ids[i] == 0 else TaskStatus.DEACTIVATED.value
+                task_mapping_output_df.loc[i] = [
+                    node_mapping[i],
+                    self.ecc.nodes[node_mapping[i]].layer,
+                    self.task_graph.tasks[task_ids[i]].instance,
+                    task_ids[i],
+                    self.task_graph.tasks[task_ids[i]].name,
+                    self.task_graph.tasks[task_ids[i]].type,
+                    replicas_ids[i],
+                    group_mapping[i],
+                    assigned_freqs[i],
+                    task_energies[i],
+                    task_runtimes[i],
+                    replica_status,
+                ]
+
+                # Only consider energy of primary tasks, as backup tasks are not active in the current step.
+                if replicas_ids[i] == 0:
+                    total_task_energy += task_energy
+
+            comm_source_nodes = y_df_exp["link_source"].tolist()
+            comm_target_nodes = y_df_exp["link_target"].tolist()
+            comm_source_edges = y_df_exp["edge_source"].tolist()
+            comm_source_edges_replicas = y_df_exp["edge_source_replica"].tolist()
+            comm_target_edges = y_df_exp["edge_target"].tolist()
+            comm_target_edges_replicas = y_df_exp["edge_target_replica"].tolist()
+            total_comm_energy = 0.0
+            comm_node_energies = [0.0] * num_nodes
+
+            edge_mapping_output_df = pd.DataFrame(
+                columns=[
+                    "src_node",
+                    "src_node_layer",
+                    "target_node",
+                    "target_node_layer",
+                    "src_task",
+                    "src_task_name",
+                    "src_task_type",
+                    "src_task_replica",
+                    "target_task",
+                    "target_task_name",
+                    "target_task_type",
+                    "target_task_replica",
+                ]
+            )
+            for i in range(len(comm_source_nodes)):
+                consumed_energy = self.ecc.get_comm_energy(
+                    comm_source_nodes[i],
+                    comm_target_nodes[i],
+                    self.task_graph.edges[
+                        (comm_source_edges[i], comm_target_edges[i])
+                    ].weight,
+                )
+                comm_node_energies[comm_source_nodes[i]] += consumed_energy / 2
+                comm_node_energies[comm_target_nodes[i]] += consumed_energy / 2
+                
+                edge_mapping_output_df.loc[i] = [
+                    comm_source_nodes[i],
+                    self.ecc.nodes[comm_source_nodes[i]].layer,
+                    comm_target_nodes[i],
+                    self.ecc.nodes[comm_target_nodes[i]].layer,
+                    comm_source_edges[i],
+                    self.task_graph.tasks[comm_source_edges[i]].name,
+                    self.task_graph.tasks[comm_source_edges[i]].type,
+                    comm_source_edges_replicas[i],
+                    comm_target_edges[i],
+                    self.task_graph.tasks[comm_target_edges[i]].name,
+                    self.task_graph.tasks[comm_target_edges[i]].type,
+                    comm_target_edges_replicas[i],
+                ]
+
+                # Both primary and backup tasks consume communication energy, as backup tasks also transfer their input data to the assigned nodes.
+                total_comm_energy += consumed_energy
 
             node_energies = [0.0] * num_nodes
             for i in range(num_nodes):
@@ -659,71 +718,6 @@ class OneStepStrictOptimizer(Optimizer):
             }
 
             overall_energy_df = pd.DataFrame(overall_energy_data)
-
-            task_mapping_output_df = pd.DataFrame(
-                columns=[
-                    "node",
-                    "node_layer",
-                    "instance",
-                    "task",
-                    "task_name",
-                    "task_type",
-                    "replica",
-                    "group",
-                    "frequency",
-                    "energy",
-                    "execution_time",
-                    "status",
-                ]
-            )
-            for i in range(self.task_graph.num_tasks):
-                for r in range(self.set_R[i]):
-                    if self.x_vars[i, r, node_mapping[i], group_mapping[i], assigned_freqs[i]].X < 0.5:
-                        break
-                replica_status = TaskStatus.ACTIVE.value if replicas_mapping[i] == 0 else TaskStatus.DEACTIVATED.value
-                task_mapping_output_df.loc[i] = [
-                    node_mapping[i],
-                    self.ecc.nodes[node_mapping[i]].layer,
-                    self.task_graph.tasks[i].instance,
-                    i,
-                    self.task_graph.tasks[i].name,
-                    self.task_graph.tasks[i].type,
-                    replicas_mapping[i],
-                    group_mapping[i],
-                    assigned_freqs[i],
-                    task_energies[i],
-                    task_runtimes[i],
-                    replica_status,
-                ]
-
-            edge_mapping_output_df = pd.DataFrame(
-                columns=[
-                    "src_node",
-                    "src_node_layer",
-                    "target_node",
-                    "target_node_layer",
-                    "src_task",
-                    "src_task_name",
-                    "src_task_type",
-                    "target_task",
-                    "target_task_name",
-                    "target_task_type",
-                ]
-            )
-
-            for i in range(len(comm_source_nodes)):
-                edge_mapping_output_df.loc[i] = [
-                    comm_source_nodes[i],
-                    self.ecc.nodes[comm_source_nodes[i]].layer,
-                    comm_target_nodes[i],
-                    self.ecc.nodes[comm_target_nodes[i]].layer,
-                    comm_source_edges[i],
-                    self.task_graph.tasks[comm_source_edges[i]].name,
-                    self.task_graph.tasks[comm_source_edges[i]].type,
-                    comm_target_edges[i],
-                    self.task_graph.tasks[comm_target_edges[i]].name,
-                    self.task_graph.tasks[comm_target_edges[i]].type,
-                ]
 
             time_df = pd.DataFrame(
                 {
