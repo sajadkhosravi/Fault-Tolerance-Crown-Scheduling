@@ -10,6 +10,8 @@ from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoSt
 from src.optimizer.ilp.primary_backup_two_steps.ts_relaxed_optimizer import TwoStepsRelaxedOptimizer
 from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneStepStrictOptimizer
 from src.optimizer.ilp.primary_backup_one_step.os_relaxed_optimizer import OneStepRelaxedOptimizer
+from src.optimizer.ilp.backup_node.bn_strict_optimizer import BackupNodeStrictOptimizer
+from src.optimizer.ilp.backup_node.bn_relaxed_optimizer import BackupNodeRelaxedOptimizer
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
@@ -92,6 +94,8 @@ class Runner:
                     "ITERATIVE_FAILURE": StrictOptimizer,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsStrictOptimizer,
                     "PRIMARY_BACKUP_ONE_STEP": OneStepStrictOptimizer,
+                    "PRIMARY_BACKUP_BACKUP_NODE_DVFS": BackupNodeStrictOptimizer,
+                    "PRIMARY_BACKUP_BACKUP_NODE_CORE": BackupNodeStrictOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": StrictSAST},
             },
@@ -100,6 +104,8 @@ class Runner:
                     "ITERATIVE_FAILURE": RelaxedOptimizer,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsRelaxedOptimizer,
                     "PRIMARY_BACKUP_ONE_STEP": OneStepRelaxedOptimizer,
+                    "PRIMARY_BACKUP_BACKUP_NODE_DVFS": BackupNodeRelaxedOptimizer,
+                    "PRIMARY_BACKUP_BACKUP_NODE_CORE": BackupNodeRelaxedOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": RelaxedSAST},
             },

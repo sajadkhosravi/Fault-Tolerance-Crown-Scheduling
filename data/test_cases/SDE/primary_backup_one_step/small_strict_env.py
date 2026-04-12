@@ -3,7 +3,7 @@ from data.test_cases.test_case import TestCase
 
 class SDETestCase(TestCase):
     def __init__(self, deadline, method, method_type, backup, timestamp, preserve_mapping_level):
-        id = "sde_small_env_two_steps"
+        id = "sde_small_env_one_step"
         data_path = "./data/workflows/SDE/"
         env_type = "STRICT"
         size = "SMALL"
