@@ -9,6 +9,8 @@ class StrictECC:
         self.layers = resources["layers"]
         self.nodes_layers_mapping = {layer: [] for layer in self.layers}
         self.nodes_spec = resources["computation_resources"]
+        self.buddy_nodes = []
+        # =================================================
 
         # ------------ Load communication links information ------------
         self.network_links = []
@@ -48,6 +50,17 @@ class StrictECC:
             src_id = self.nodes_layers_mapping[layer_identifiers[src[0]]][int(src[1:])]
             dest_id = self.nodes_layers_mapping[layer_identifiers[dest[0]]][int(dest[1:])]
             self.network_links.append((src_id, dest_id))
+
+    def add_buddy_nodes(self, buddy_nodes):
+        layer_identifiers = {
+            "D": "DEVICE",
+            "E": "EDGE",
+            "C": "CLOUD"
+        }
+        for buddy1, buddy2 in buddy_nodes:
+            node_id_1 = self.get_node_id(layer_identifiers[buddy1[0]], int(buddy1[1:]))
+            node_id_2 = self.get_node_id(layer_identifiers[buddy2[0]], int(buddy2[1:]))
+            self.buddy_nodes.append((node_id_1, node_id_2))
 
     def add_node(self, layer, node):
         node.id = len(self.nodes)

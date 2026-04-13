@@ -17,6 +17,12 @@ from data.test_cases.SDE.primary_backup_one_step.large_strict_env import SDETest
 from data.test_cases.SDE.primary_backup_one_step.small_relaxed_env import SDETestCase as PBOSRelaxedSmallSDETestCase
 from data.test_cases.SDE.primary_backup_one_step.medium_relaxed_env import SDETestCase as PBOSRelaxedMediumSDETestCase
 from data.test_cases.SDE.primary_backup_one_step.large_relaxed_env import SDETestCase as PBOSRelaxedLargeSDETestCase
+from data.test_cases.SDE.buddy_node.small_strict_env import SDETestCase as BNStrictSmallSDETestCase
+from data.test_cases.SDE.buddy_node.medium_strict_env import SDETestCase as BNStrictMediumSDETestCase
+from data.test_cases.SDE.buddy_node.large_strict_env import SDETestCase as BNStrictLargeSDETestCase
+from data.test_cases.SDE.buddy_node.small_relaxed_env import SDETestCase as BNRelaxedSmallSDETestCase
+from data.test_cases.SDE.buddy_node.medium_relaxed_env import SDETestCase as BNRelaxedMediumSDETestCase
+from data.test_cases.SDE.buddy_node.large_relaxed_env import SDETestCase as BNRelaxedLargeSDETestCase
 from src.optimizer.optimizer_enums import Algorithm, EnvironmentSize, EnvironmentType, MappingLevel, Method
 from src.runner import Runner
 
@@ -92,6 +98,30 @@ def load_test_case(env_type, env_size, deadline, method, method_type, backup=0, 
                 "LARGE": PBOSRelaxedLargeSDETestCase,
                 "MEDIUM": PBOSRelaxedMediumSDETestCase,
                 "SMALL": PBOSRelaxedSmallSDETestCase,
+            },
+        },
+        "PRIMARY_BACKUP_BUDDY_NODE_DEADLINE": {
+            "STRICT": {
+                "LARGE": BNStrictLargeSDETestCase,
+                "MEDIUM": BNStrictMediumSDETestCase,
+                "SMALL": BNStrictSmallSDETestCase,
+            },
+            "RELAXED": {
+                "LARGE": BNRelaxedLargeSDETestCase,
+                "MEDIUM": BNRelaxedMediumSDETestCase,
+                "SMALL": BNRelaxedSmallSDETestCase,
+            },
+        },
+        "PRIMARY_BACKUP_BUDDY_NODE_CORE": {
+            "STRICT": {
+                "LARGE": BNStrictLargeSDETestCase,
+                "MEDIUM": BNStrictMediumSDETestCase,
+                "SMALL": BNStrictSmallSDETestCase,
+            },
+            "RELAXED": {
+                "LARGE": BNRelaxedLargeSDETestCase,
+                "MEDIUM": BNRelaxedMediumSDETestCase,
+                "SMALL": BNRelaxedSmallSDETestCase,
             },
         },
     }

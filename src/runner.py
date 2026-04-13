@@ -10,8 +10,8 @@ from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoSt
 from src.optimizer.ilp.primary_backup_two_steps.ts_relaxed_optimizer import TwoStepsRelaxedOptimizer
 from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneStepStrictOptimizer
 from src.optimizer.ilp.primary_backup_one_step.os_relaxed_optimizer import OneStepRelaxedOptimizer
-from src.optimizer.ilp.backup_node.bn_strict_optimizer import BackupNodeStrictOptimizer
-from src.optimizer.ilp.backup_node.bn_relaxed_optimizer import BackupNodeRelaxedOptimizer
+from src.optimizer.ilp.buddy_node.bn_strict_optimizer import BuddyNodeStrictOptimizer
+from src.optimizer.ilp.buddy_node.bn_relaxed_optimizer import BuddyNodeRelaxedOptimizer
 from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
@@ -48,12 +48,15 @@ class Runner:
         self.init_sys_arch = sys_arch
         self.ecc.add_multiple_nodes(sys_arch["nodes"])
         self.ecc.add_multiple_links(sys_arch["links"])
+        self.ecc.add_buddy_nodes(sys_arch.get("buddy_nodes", []))
 
     def reset_sys_arch(self):
         self.ecc.nodes = []
         self.ecc.network_links = []
+        self.ecc.buddy_nodes = []
         self.ecc.add_multiple_nodes(self.init_sys_arch["nodes"])
         self.ecc.add_multiple_links(self.init_sys_arch["links"])
+        self.ecc.add_buddy_nodes(self.init_sys_arch.get("buddy_nodes", []))
 
     def extract_run_config(self, run_conf):
         return {
@@ -94,8 +97,8 @@ class Runner:
                     "ITERATIVE_FAILURE": StrictOptimizer,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsStrictOptimizer,
                     "PRIMARY_BACKUP_ONE_STEP": OneStepStrictOptimizer,
-                    "PRIMARY_BACKUP_BACKUP_NODE_DVFS": BackupNodeStrictOptimizer,
-                    "PRIMARY_BACKUP_BACKUP_NODE_CORE": BackupNodeStrictOptimizer,
+                    "PRIMARY_BACKUP_BUDDY_NODE_DEADLINE": BuddyNodeStrictOptimizer,
+                    "PRIMARY_BACKUP_BUDDY_NODE_CORE": BuddyNodeStrictOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": StrictSAST},
             },
@@ -104,8 +107,8 @@ class Runner:
                     "ITERATIVE_FAILURE": RelaxedOptimizer,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsRelaxedOptimizer,
                     "PRIMARY_BACKUP_ONE_STEP": OneStepRelaxedOptimizer,
-                    "PRIMARY_BACKUP_BACKUP_NODE_DVFS": BackupNodeRelaxedOptimizer,
-                    "PRIMARY_BACKUP_BACKUP_NODE_CORE": BackupNodeRelaxedOptimizer,
+                    "PRIMARY_BACKUP_BUDDY_NODE_DEADLINE": BuddyNodeRelaxedOptimizer,
+                    "PRIMARY_BACKUP_BUDDY_NODE_CORE": BuddyNodeRelaxedOptimizer,
                 },
                 "SAST": {"ITERATIVE_FAILURE": RelaxedSAST},
             },

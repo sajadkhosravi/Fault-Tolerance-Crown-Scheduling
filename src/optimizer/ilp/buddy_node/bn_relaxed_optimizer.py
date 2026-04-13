@@ -1,8 +1,8 @@
-from src.optimizer.ilp.backup_node.bn_strict_optimizer import BackupNodeStrictOptimizer
+from src.optimizer.ilp.buddy_node.bn_strict_optimizer import BuddyNodeStrictOptimizer
 import gurobipy as grb
 
 
-class BackupNodeRelaxedOptimizer(BackupNodeStrictOptimizer):
+class BuddyNodeRelaxedOptimizer(BuddyNodeStrictOptimizer):
 
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
         super().__init__(task_graph, ecc, timeout, result_path, is_first_step=True)

@@ -118,12 +118,19 @@ class SDETestCase(TestCase):
                 ("D7", "E7"),
             
             ],
+
+            "buddy_nodes": [
+                ("E0", "E1"),
+                ("E2", "E3"),
+                ("E4", "E5"),
+                ("E6", "E7"),
+            ],
         }
 
     def get_steps(self):
         return [
             {
-                "name": "FAILURE_CASE",
+                "name": "HALF_DEADLINE_OR_CORES",
                 "task_graph": [
                     {
                         "path": self.data_path + "hautalatg_1_SDE_4_cameras.graphml",

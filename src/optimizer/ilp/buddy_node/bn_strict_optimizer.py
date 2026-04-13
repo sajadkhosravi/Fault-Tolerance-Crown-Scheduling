@@ -4,6 +4,7 @@ from src.optimizer.optimizer_enums import TaskStatus
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 from src.optimizer.optimizer import Optimizer
+from src.optimizer.optimizer_enums import Method
 import gurobipy as grb
 import pandas as pd
 import time
@@ -11,11 +12,12 @@ import logging
 import os
 
 
-class BackupNodeStrictOptimizer(Optimizer):
+class BuddyNodeStrictOptimizer(Optimizer):
 
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_BUDDY_NODE_DEADLINE):
         super().__init__(task_graph, ecc)
         self.is_first_step = is_first_step
+        self.method_type = method_type
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
         self.opt_model.setParam("TimeLimit", timeout)
@@ -29,14 +31,23 @@ class BackupNodeStrictOptimizer(Optimizer):
     def initialize_variables(self):
         num_nodes = self.ecc.get_num_nodes()
         self.set_U = range(0, num_nodes)
-        self.sets_I = [range(1, node.num_core_groups + 1) for node in self.ecc.nodes]
+        self.sets_I = []
+        for node in self.ecc.nodes:
+            if node.layer == "EDGE" and self.method_type == Method.PRIMARY_BACKUP_BUDDY_NODE_CORE and self.is_first_step:
+                node.num_core_groups = node.cores - 1
+            else:
+                node.num_core_groups = 2 * node.cores - 1
+        self.sets_I = [range(1, node.num_core_groups + 1)
+                       for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
         if self.is_first_step:
             backup_replicas = 1
         else:
             backup_replicas = self.task_graph.backup + 1
-        self.set_R = [backup_replicas for _ in range(0, self.task_graph.num_tasks)]
-        self.sets_K = [range(0, len(node.frequencies)) for node in self.ecc.nodes]
+        self.set_R = [backup_replicas for _ in range(
+            0, self.task_graph.num_tasks)]
+        self.sets_K = [range(0, len(node.frequencies))
+                       for node in self.ecc.nodes]
         self.sets_M = [range(1, node.cores + 1) for node in self.ecc.nodes]
 
         failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
@@ -44,7 +55,8 @@ class BackupNodeStrictOptimizer(Optimizer):
         # x_{j,r,u,i,k} = 1 iff replica r of task j runs in subgroup i of node u=(l,d) on frequency level k
         self.x_vars = {
             (j, r, u, i, k): self.opt_model.addVar(
-                vtype=grb.GRB.BINARY, name="x_{0}_{1}_{2}_{3}_{4}".format(j, r, u, i, k)
+                vtype=grb.GRB.BINARY, name="x_{0}_{1}_{2}_{3}_{4}".format(
+                    j, r, u, i, k)
             )
             for j in self.set_J
             for r in range(self.set_R[j])
@@ -68,7 +80,8 @@ class BackupNodeStrictOptimizer(Optimizer):
 
         # z_u = 1 iff node u must be active, i.e. if at least one task is mapped to node u
         self.z_vars = {
-            (u): self.opt_model.addVar(vtype=grb.GRB.BINARY, name="z_{0}".format(u))
+            (u): self.opt_model.addVar(
+                vtype=grb.GRB.BINARY, name="z_{0}".format(u))
             for u in self.set_U
         }
 
@@ -118,7 +131,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                         )
                         == 1,
                         name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
-                            int(row["task"]), int(row["replica"]), int(row["node"])
+                            int(row["task"]), int(
+                                row["replica"]), int(row["node"])
                         ),
                     )
                 elif preserve_mapping_level == PreserveMappingLevel.CORE:
@@ -204,7 +218,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                     for k in self.sets_K[current_device]
                 )
                 == 1,
-                name="constraint_source_task_premapped_{0}".format(source_task),
+                name="constraint_source_task_premapped_{0}".format(
+                    source_task),
             )
             current_device_idx += 1
             if current_device_idx >= len(devices):
@@ -283,26 +298,101 @@ class BackupNodeStrictOptimizer(Optimizer):
                     )
 
         # Constraint: sum of task runtimes per core must not exceed deadline
-        for u in self.set_U:
-            for m in self.sets_M[u]:
-                self.opt_model.addConstr(
-                    grb.quicksum(
-                        self.x_vars[j, r, u, i, k]
-                        * self.ecc.nodes[u].get_task_runtime(
-                            i,
-                            self.task_graph.tasks[j].workload,
-                            self.task_graph.tasks[j].max_width,
-                            self.task_graph.tasks[j].type,
-                            k,
+        if self.is_first_step and self.method_type == Method.PRIMARY_BACKUP_BUDDY_NODE_DEADLINE:
+            visited_nodes = []
+            for u in self.set_U:
+                if self.ecc.nodes[u].layer == "EDGE":
+                    buddy_id = -1
+                    for udash, vdash in self.ecc.buddy_nodes:
+                        if udash == u:
+                            buddy_id = vdash
+                            break
+                        elif vdash == u:
+                            buddy_id = udash
+                            break
+                    if buddy_id != -1 and buddy_id in visited_nodes:
+                        continue
+                    else:
+                        visited_nodes.append(u)
+                        visited_nodes.append(buddy_id)
+                    if buddy_id != -1:
+                        for m in self.sets_M[u]:
+                            self.opt_model.addConstr(
+                                grb.quicksum(
+                                    self.x_vars[j, r, u, i, k]
+                                    * self.ecc.nodes[u].get_task_runtime(
+                                        i,
+                                        self.task_graph.tasks[j].workload,
+                                        self.task_graph.tasks[j].max_width,
+                                        self.task_graph.tasks[j].type,
+                                        k,
+                                    )
+                                    for i in self.ecc.nodes[u].get_groups(m)
+                                    for j in self.set_J
+                                    for r in range(self.set_R[j])
+                                    for k in self.sets_K[u]
+                                ) +
+                                grb.quicksum(
+                                    self.x_vars[j, r, buddy_id, i, k]
+                                    * self.ecc.nodes[buddy_id].get_task_runtime(
+                                        i,
+                                        self.task_graph.tasks[j].workload,
+                                        self.task_graph.tasks[j].max_width,
+                                        self.task_graph.tasks[j].type,
+                                        k,
+                                    )
+                                    for i in self.ecc.nodes[buddy_id].get_groups(m)
+                                    for j in self.set_J
+                                    for r in range(self.set_R[j])
+                                    for k in self.sets_K[buddy_id]
+                                )
+                                <= self.deadline,
+                                name="constraint_deadline_{0}_and_{1}_{2}".format(
+                                    u, buddy_id, m),
+                            )
+                        continue
+
+                for m in self.sets_M[u]:
+                    self.opt_model.addConstr(
+                        grb.quicksum(
+                            self.x_vars[j, r, u, i, k]
+                            * self.ecc.nodes[u].get_task_runtime(
+                                i,
+                                self.task_graph.tasks[j].workload,
+                                self.task_graph.tasks[j].max_width,
+                                self.task_graph.tasks[j].type,
+                                k,
+                            )
+                            for i in self.ecc.nodes[u].get_groups(m)
+                            for j in self.set_J
+                            for r in range(self.set_R[j])
+                            for k in self.sets_K[u]
                         )
-                        for i in self.ecc.nodes[u].get_groups(m)
-                        for j in self.set_J
-                        for r in range(self.set_R[j])
-                        for k in self.sets_K[u]
+                        <= self.deadline,
+                        name="constraint_deadline_{0}_{1}".format(u, m),
                     )
-                    <= self.deadline,
-                    name="constraint_deadline_{0}_{1}".format(u, m),
-                )
+
+        else:
+            for u in self.set_U:
+                for m in self.sets_M[u]:
+                    self.opt_model.addConstr(
+                        grb.quicksum(
+                            self.x_vars[j, r, u, i, k]
+                            * self.ecc.nodes[u].get_task_runtime(
+                                i,
+                                self.task_graph.tasks[j].workload,
+                                self.task_graph.tasks[j].max_width,
+                                self.task_graph.tasks[j].type,
+                                k,
+                            )
+                            for i in self.ecc.nodes[u].get_groups(m)
+                            for j in self.set_J
+                            for r in range(self.set_R[j])
+                            for k in self.sets_K[u]
+                        )
+                        <= self.deadline,
+                        name="constraint_deadline_{0}_{1}".format(u, m),
+                    )
 
         # Constraint: node u must be active iff at least one task is mapped to it
         for u in self.set_U:
@@ -312,7 +402,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                         if self.task_graph.tasks[j].workload > 0:
                             for k in self.sets_K[u]:
                                 self.opt_model.addConstr(
-                                    self.z_vars[u] >= self.x_vars[j, r, u, i, k],
+                                    self.z_vars[u] >= self.x_vars[j,
+                                                                  r, u, i, k],
                                     name="constraint_active_one_{0}_{1}_{2}_{3}_{4}".format(
                                         j, r, u, i, k
                                     ),
@@ -387,7 +478,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                             for rdash in range(self.set_R[d])
                         )
                         == 0,
-                        name="constraint_backwards_dataflow_{0}_{1}".format(u, v),
+                        name="constraint_backwards_dataflow_{0}_{1}".format(
+                            u, v),
                     )
 
         for u in self.set_U:
@@ -424,7 +516,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                     <= self.ecc.get_node_incoming_links_volume(
                         u, "DEVICE", self.deadline
                     ),
-                    name="constraint_download_bandwidth_edge_{0}_from_device".format(u),
+                    name="constraint_download_bandwidth_edge_{0}_from_device".format(
+                        u),
                 )
                 self.opt_model.addConstr(
                     grb.quicksum(
@@ -440,7 +533,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                     <= self.ecc.get_node_outgoing_links_volume(
                         u, "CLOUD", self.deadline
                     ),
-                    name="constraint_upload_bandwidth_edge_{0}_to_cloud".format(u),
+                    name="constraint_upload_bandwidth_edge_{0}_to_cloud".format(
+                        u),
                 )
 
             elif self.ecc.nodes[u].layer == "CLOUD":
@@ -513,7 +607,8 @@ class BackupNodeStrictOptimizer(Optimizer):
         )
         # Consider communication energy for both primary and backup tasks
         objective += grb.quicksum(
-            self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
+            self.ecc.get_comm_energy(
+                u, v, self.task_graph.edges[(s, d)].weight)
             * self.y_vars[u, v, s, r, d, rdash]
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
@@ -631,7 +726,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                 self.x_vars, orient="index", columns=["variable_object"]
             )
             opt_df.index = pd.MultiIndex.from_tuples(
-                opt_df.index, names=["task", "replica", "node", "group", "frequency"]
+                opt_df.index, names=["task", "replica",
+                                     "node", "group", "frequency"]
             )
             opt_df.reset_index(inplace=True)
             opt_df["solution_value"] = opt_df["variable_object"].apply(
@@ -657,14 +753,16 @@ class BackupNodeStrictOptimizer(Optimizer):
                 ],
             )
             y_df.reset_index(inplace=True)
-            y_df["solution_value"] = y_df["variable_object"].apply(lambda item: item.X)
+            y_df["solution_value"] = y_df["variable_object"].apply(
+                lambda item: item.X)
             y_df.drop(columns=["variable_object"], inplace=True)
             y_df_exp = y_df[y_df.solution_value > 0.5]
 
             z_df = pd.DataFrame.from_dict(
                 self.z_vars, orient="index", columns=["variable_object"]
             )
-            z_df["solution_value"] = z_df["variable_object"].apply(lambda item: item.X)
+            z_df["solution_value"] = z_df["variable_object"].apply(
+                lambda item: item.X)
             z_df.drop(columns=["variable_object"], inplace=True)
 
             active_nodes = z_df["solution_value"].tolist()
@@ -673,7 +771,8 @@ class BackupNodeStrictOptimizer(Optimizer):
             nodes_base_energies = [0.0] * num_nodes
             for i in range(len(active_nodes)):
                 nodes_base_energies[i] = (
-                    self.ecc.nodes[i].get_base_power() * self.deadline * active_nodes[i]
+                    self.ecc.nodes[i].get_base_power(
+                    ) * self.deadline * active_nodes[i]
                 )
                 total_node_energy += nodes_base_energies[i]
                 if active_nodes[i] == 0 and self.ecc.nodes[i].status != NodeStatus.FAILED:
@@ -724,7 +823,8 @@ class BackupNodeStrictOptimizer(Optimizer):
                     assigned_freqs[i],
                 )
 
-                replica_status = TaskStatus.ACTIVE.value if replicas_ids[i] == 0 else TaskStatus.DEACTIVATED.value
+                replica_status = TaskStatus.ACTIVE.value if replicas_ids[
+                    i] == 0 else TaskStatus.DEACTIVATED.value
                 task_mapping_output_df.loc[i] = [
                     node_mapping[i],
                     self.ecc.nodes[node_mapping[i]].layer,
@@ -747,9 +847,11 @@ class BackupNodeStrictOptimizer(Optimizer):
             comm_source_nodes = y_df_exp["link_source"].tolist()
             comm_target_nodes = y_df_exp["link_target"].tolist()
             comm_source_edges = y_df_exp["edge_source"].tolist()
-            comm_source_edges_replicas = y_df_exp["edge_source_replica"].tolist()
+            comm_source_edges_replicas = y_df_exp["edge_source_replica"].tolist(
+            )
             comm_target_edges = y_df_exp["edge_target"].tolist()
-            comm_target_edges_replicas = y_df_exp["edge_target_replica"].tolist()
+            comm_target_edges_replicas = y_df_exp["edge_target_replica"].tolist(
+            )
             total_comm_energy = 0.0
             comm_node_energies = [0.0] * num_nodes
 
@@ -779,7 +881,7 @@ class BackupNodeStrictOptimizer(Optimizer):
                 )
                 comm_node_energies[comm_source_nodes[i]] += consumed_energy / 2
                 comm_node_energies[comm_target_nodes[i]] += consumed_energy / 2
-                
+
                 edge_mapping_output_df.loc[i] = [
                     comm_source_nodes[i],
                     self.ecc.nodes[comm_source_nodes[i]].layer,
