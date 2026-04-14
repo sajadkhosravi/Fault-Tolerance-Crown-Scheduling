@@ -1,11 +1,13 @@
 from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneStepStrictOptimizer
 import gurobipy as grb
 
+from src.optimizer.optimizer_enums import Method
+
 
 class OneStepRelaxedOptimizer(OneStepStrictOptimizer):
 
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
-        super().__init__(task_graph, ecc, timeout, result_path, is_first_step=True)
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_ONE_STEP):
+        super().__init__(task_graph, ecc, timeout, result_path, is_first_step, method_type)
 
     def set_network_constraints(self):
         # Constraint: force y_{u,v,r,s} to 1 if task graph edge (r,s) is mapped to network link (u,v)

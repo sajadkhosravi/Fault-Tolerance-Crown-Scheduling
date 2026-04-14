@@ -1,11 +1,13 @@
 from src.optimizer.ilp.buddy_node.bn_strict_optimizer import BuddyNodeStrictOptimizer
+from src.optimizer.optimizer_enums import Method
 import gurobipy as grb
+
 
 
 class BuddyNodeRelaxedOptimizer(BuddyNodeStrictOptimizer):
 
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
-        super().__init__(task_graph, ecc, timeout, result_path, is_first_step=True)
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_BUDDY_NODE_DEADLINE):
+        super().__init__(task_graph, ecc, timeout, result_path, is_first_step, method_type)
 
     def set_network_constraints(self):
         # Constraint: force y_{u,v,r,s} to 1 if task graph edge (r,s) is mapped to network link (u,v)

@@ -32,18 +32,10 @@ class BuddyNodeStrictOptimizer(Optimizer):
         num_nodes = self.ecc.get_num_nodes()
         self.set_U = range(0, num_nodes)
         self.sets_I = []
-        for node in self.ecc.nodes:
-            if node.layer == "EDGE" and self.method_type == Method.PRIMARY_BACKUP_BUDDY_NODE_CORE and self.is_first_step:
-                node.num_core_groups = node.cores - 1
-            else:
-                node.num_core_groups = 2 * node.cores - 1
         self.sets_I = [range(1, node.num_core_groups + 1)
                        for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
-        if self.is_first_step:
-            backup_replicas = 1
-        else:
-            backup_replicas = self.task_graph.backup + 1
+        backup_replicas = 2 # It's only support two replicas
         self.set_R = [backup_replicas for _ in range(
             0, self.task_graph.num_tasks)]
         self.sets_K = [range(0, len(node.frequencies))
@@ -116,60 +108,75 @@ class BuddyNodeStrictOptimizer(Optimizer):
                 self.previous_node_mapping[(int(row["task"]), int(row["replica"]))] = (
                     int(row["node"])
                 )
-                if preserve_mapping_level == PreserveMappingLevel.NODE:
-                    self.opt_model.addConstr(
-                        grb.quicksum(
-                            self.x_vars[
-                                int(row["task"]),
-                                int(row["replica"]),
-                                int(row["node"]),
-                                i,
-                                k,
-                            ]
-                            for i in self.sets_I[int(row["node"])]
-                            for k in self.sets_K[int(row["node"])]
+                if self.ecc.nodes[int(row["node"])].layer == "EDGE":
+                    if preserve_mapping_level == PreserveMappingLevel.NODE:
+                        self.opt_model.addConstr(
+                            grb.quicksum(
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    int(row["node"]),
+                                    i,
+                                    k,
+                                ]
+                                for i in self.sets_I[int(row["node"])]
+                                for k in self.sets_K[int(row["node"])]
+                            )
+                            == 1,
+                            name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
+                                int(row["task"]), int(row["replica"]), int(row["node"])
+                            ),
                         )
-                        == 1,
-                        name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
-                            int(row["task"]), int(
-                                row["replica"]), int(row["node"])
-                        ),
-                    )
-                elif preserve_mapping_level == PreserveMappingLevel.CORE:
-                    self.opt_model.addConstr(
-                        grb.quicksum(
-                            self.x_vars[
+                    elif preserve_mapping_level == PreserveMappingLevel.CORE:
+                        self.opt_model.addConstr(
+                            grb.quicksum(
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    int(row["node"]),
+                                    int(row["group"]),
+                                    k,
+                                ]
+                                for k in self.sets_K[int(row["node"])]
+                            )
+                            == 1,
+                            name="constraint_premapped_task_{0}_replica_{1}_on_{2}_core_group_{3}".format(
                                 int(row["task"]),
                                 int(row["replica"]),
                                 int(row["node"]),
                                 int(row["group"]),
-                                k,
-                            ]
-                            for k in self.sets_K[int(row["node"])]
+                            ),
                         )
-                        == 1,
-                        name="constraint_premapped_task_{0}_replica_{1}_on_{2}_core_group_{3}".format(
+                    elif preserve_mapping_level == PreserveMappingLevel.DVFS:
+                        self.x_vars[
                             int(row["task"]),
                             int(row["replica"]),
                             int(row["node"]),
                             int(row["group"]),
-                        ),
-                    )
-                elif preserve_mapping_level == PreserveMappingLevel.DVFS:
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.LB, 1.0)
+                        self.x_vars[
+                            int(row["task"]),
+                            int(row["replica"]),
+                            int(row["node"]),
+                            int(row["group"]),
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.UB, 1.0)
+                else:
                     self.x_vars[
-                        int(row["task"]),
-                        int(row["replica"]),
-                        int(row["node"]),
-                        int(row["group"]),
-                        int(row["frequency"]),
-                    ].setAttr(grb.GRB.Attr.LB, 1.0)
+                            int(row["task"]),
+                            int(row["replica"]),
+                            int(row["node"]),
+                            int(row["group"]),
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.LB, 1.0)
                     self.x_vars[
-                        int(row["task"]),
-                        int(row["replica"]),
-                        int(row["node"]),
-                        int(row["group"]),
-                        int(row["frequency"]),
-                    ].setAttr(grb.GRB.Attr.UB, 1.0)
+                            int(row["task"]),
+                            int(row["replica"]),
+                            int(row["node"]),
+                            int(row["group"]),
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.UB, 1.0)
 
         for y_val_df_row in y_val_df.iterrows():
             row = y_val_df_row[1]
@@ -218,8 +225,7 @@ class BuddyNodeStrictOptimizer(Optimizer):
                     for k in self.sets_K[current_device]
                 )
                 == 1,
-                name="constraint_source_task_premapped_{0}".format(
-                    source_task),
+                name="constraint_source_task_premapped_{0}".format(source_task),
             )
             current_device_idx += 1
             if current_device_idx >= len(devices):
@@ -239,10 +245,9 @@ class BuddyNodeStrictOptimizer(Optimizer):
             )
 
     def set_task_mapping_constraints(self):
-        # Constraint: map each main task to exactly one node, core group, and frequency level
+        # Constraint: map each task to exactly one node, core group, and frequency level
         for j in self.set_J:
-            for r in range(self.set_R[j]):
-                self.opt_model.addConstr(
+            self.opt_model.addConstr(
                     grb.quicksum(
                         self.x_vars[j, 0, u, i, k]
                         for u in self.set_U
@@ -250,52 +255,29 @@ class BuddyNodeStrictOptimizer(Optimizer):
                         for k in self.sets_K[u]
                     )
                     == 1,
-                    name="constraint_mapped_once_{0}_{1}".format(j, r),
+                    name="constraint_mapped_once_{0}_{1}".format(j, 0),
                 )
 
-        if not self.is_first_step:
-            for j in self.set_J:
-                for u in self.set_U:
-                    self.opt_model.addConstr(
-                        grb.quicksum(
-                            self.x_vars[j, r, u, i, k]
-                            for r in range(self.set_R[j])
-                            for i in self.sets_I[u]
-                            for k in self.sets_K[u]
+        # Constraint: sum of task runtimes per core must not exceed deadline
+        for u in self.set_U:
+            for m in self.sets_M[u]:
+                self.opt_model.addConstr(
+                    grb.quicksum(
+                        self.x_vars[j, 0, u, i, k]
+                        * self.ecc.nodes[u].get_task_runtime(
+                            i,
+                            self.task_graph.tasks[j].workload,
+                            self.task_graph.tasks[j].max_width,
+                            self.task_graph.tasks[j].type,
+                            k,
                         )
-                        <= 1,
-                        name="constraint_avoid_mapping_main_and_backup_tasks_{0}_on_{1}".format(
-                            j, u
-                        ),
+                        for i in self.ecc.nodes[u].get_groups(m)
+                        for j in self.set_J
+                        for k in self.sets_K[u]
                     )
-
-            # Constraint: avoid mapping backup tasks for tasks on the cloud and devices.
-
-            for j in self.set_J:
-                if self.set_R[j] > 1:
-                    self.opt_model.addConstr(
-                        grb.quicksum(
-                            self.x_vars[j, 0, u, i, k]
-                            for u in self.set_U
-                            if self.ecc.nodes[u].layer == "EDGE"
-                            for i in self.sets_I[u]
-                            for k in self.sets_K[u]
-                        )
-                        - (
-                            grb.quicksum(
-                                self.x_vars[j, r, u, i, k]
-                                for r in range(1, self.set_R[j])
-                                for u in self.set_U
-                                for i in self.sets_I[u]
-                                for k in self.sets_K[u]
-                            )
-                            / (self.set_R[j] - 1)
-                        )
-                        == 0,
-                        name="constraint_avoid_mapping_backup_task_{0}_mapped_on_device_or_cloud".format(
-                            j
-                        ),
-                    )
+                    <= self.deadline,
+                    name="constraint_deadline_{0}_{1}".format(u, m),
+                )
 
         # Constraint: sum of task runtimes per core must not exceed deadline
         if self.is_first_step and self.method_type == Method.PRIMARY_BACKUP_BUDDY_NODE_DEADLINE:
@@ -319,7 +301,7 @@ class BuddyNodeStrictOptimizer(Optimizer):
                         for m in self.sets_M[u]:
                             self.opt_model.addConstr(
                                 grb.quicksum(
-                                    self.x_vars[j, r, u, i, k]
+                                    self.x_vars[j, 0, u, i, k]
                                     * self.ecc.nodes[u].get_task_runtime(
                                         i,
                                         self.task_graph.tasks[j].workload,
@@ -329,11 +311,10 @@ class BuddyNodeStrictOptimizer(Optimizer):
                                     )
                                     for i in self.ecc.nodes[u].get_groups(m)
                                     for j in self.set_J
-                                    for r in range(self.set_R[j])
                                     for k in self.sets_K[u]
                                 ) +
                                 grb.quicksum(
-                                    self.x_vars[j, r, buddy_id, i, k]
+                                    self.x_vars[j, 0, buddy_id, i, k]
                                     * self.ecc.nodes[buddy_id].get_task_runtime(
                                         i,
                                         self.task_graph.tasks[j].workload,
@@ -343,19 +324,28 @@ class BuddyNodeStrictOptimizer(Optimizer):
                                     )
                                     for i in self.ecc.nodes[buddy_id].get_groups(m)
                                     for j in self.set_J
-                                    for r in range(self.set_R[j])
                                     for k in self.sets_K[buddy_id]
                                 )
                                 <= self.deadline,
                                 name="constraint_deadline_{0}_and_{1}_{2}".format(
                                     u, buddy_id, m),
                             )
+
+                            for j in self.set_J:
+                                    for i in self.sets_I[u]:
+                                        for k in self.sets_K[u]:
+                                            self.opt_model.addConstr(
+                                                    self.x_vars[j, 0, buddy_id, i, k] == self.x_vars[j, 1, u, i, k]
+                                                )
+                                            self.opt_model.addConstr(
+                                                    self.x_vars[j, 0, u, i, k] == self.x_vars[j, 1, buddy_id, i, k]
+                                                )
                         continue
 
                 for m in self.sets_M[u]:
                     self.opt_model.addConstr(
                         grb.quicksum(
-                            self.x_vars[j, r, u, i, k]
+                            self.x_vars[j, 0, u, i, k]
                             * self.ecc.nodes[u].get_task_runtime(
                                 i,
                                 self.task_graph.tasks[j].workload,
@@ -365,19 +355,94 @@ class BuddyNodeStrictOptimizer(Optimizer):
                             )
                             for i in self.ecc.nodes[u].get_groups(m)
                             for j in self.set_J
-                            for r in range(self.set_R[j])
                             for k in self.sets_K[u]
                         )
                         <= self.deadline,
                         name="constraint_deadline_{0}_{1}".format(u, m),
                     )
 
+        elif self.is_first_step and self.method_type == Method.PRIMARY_BACKUP_BUDDY_NODE_CORE:
+            visited_nodes = []
+            for u in self.set_U:
+                if self.ecc.nodes[u].layer == "EDGE":
+                    buddy_id = -1
+                    for udash, vdash in self.ecc.buddy_nodes:
+                        if udash == u:
+                            buddy_id = vdash
+                            break
+                        elif vdash == u:
+                            buddy_id = udash
+                            break
+                    if buddy_id != -1 and buddy_id in visited_nodes:
+                        continue
+                    else:
+                        visited_nodes.append(u)
+                        visited_nodes.append(buddy_id)
+                    if buddy_id != -1:
+                        for m in self.sets_M[u]:
+                            if m > self.ecc.nodes[u].cores / 2:
+                                self.opt_model.addConstr(
+                                    grb.quicksum(
+                                        self.x_vars[j, 0, u, i, k]
+                                        for i in self.ecc.nodes[u].get_groups(m)
+                                        for j in self.set_J
+                                        for k in self.sets_K[u]
+                                    )
+                                    == 0,
+                                    name="constraint_deadline_{0}_{1}".format(u, m),
+                                )
+                                self.opt_model.addConstr(
+                                    grb.quicksum(
+                                        self.x_vars[j, 0, buddy_id, i, k]
+                                        for i in self.ecc.nodes[buddy_id].get_groups(m)
+                                        for j in self.set_J
+                                        for k in self.sets_K[buddy_id]
+                                    )
+                                    <= self.deadline,
+                                    name="constraint_deadline_{0}_{1}".format(u, m),
+                                )
+                                for j in self.set_J:
+                                    for i in self.sets_I[buddy_id]:
+                                        for k in self.sets_K[buddy_id]:
+                                            self.opt_model.addConstr(
+                                                self.x_vars[j, 0, buddy_id, i, k] == self.x_vars[j, 1, u, i, k],
+                                                name="constraint_backup_core_group_mapping_{0}_{1}".format(buddy_id, u)
+                                            )
+                            if m <= self.ecc.nodes[buddy_id].cores / 2:
+                                self.opt_model.addConstr(
+                                    grb.quicksum(
+                                        self.x_vars[j, 0, u, i, k]
+                                        for i in self.ecc.nodes[u].get_groups(m)
+                                        for j in self.set_J
+                                        for k in self.sets_K[u]
+                                    )
+                                    <= self.deadline,
+                                    name="constraint_deadline_{0}_{1}".format(u, m),
+                                )
+                                self.opt_model.addConstr(
+                                    grb.quicksum(
+                                        self.x_vars[j, 0, buddy_id, i, k]
+                                        for i in self.ecc.nodes[buddy_id].get_groups(m)
+                                        for j in self.set_J
+                                        for k in self.sets_K[buddy_id]
+                                    )
+                                    == 0,
+                                    name="constraint_deadline_{0}_{1}".format(u, m),
+                                )
+                                for j in self.set_J:
+                                    for i in self.sets_I[u]:
+                                        for k in self.sets_K[u]:
+                                            self.opt_model.addConstr(
+                                                self.x_vars[j, 0, u, i, k] == self.x_vars[j, 1, buddy_id, i, k],
+                                                name="constraint_backup_core_group_mapping_{0}_{1}".format(u, buddy_id)
+                                            )
+                        
         else:
             for u in self.set_U:
                 for m in self.sets_M[u]:
                     self.opt_model.addConstr(
                         grb.quicksum(
-                            self.x_vars[j, r, u, i, k]
+                            self.x_vars[j, 0, u, i, k]
                             * self.ecc.nodes[u].get_task_runtime(
                                 i,
                                 self.task_graph.tasks[j].workload,
@@ -387,7 +452,6 @@ class BuddyNodeStrictOptimizer(Optimizer):
                             )
                             for i in self.ecc.nodes[u].get_groups(m)
                             for j in self.set_J
-                            for r in range(self.set_R[j])
                             for k in self.sets_K[u]
                         )
                         <= self.deadline,
@@ -420,6 +484,7 @@ class BuddyNodeStrictOptimizer(Optimizer):
                 ),
                 name="constraint_active_zero_{0}".format(u),
             )
+        
 
     def set_network_constraints(self):
         # Constraint: force y_{u,v,s,r,d,r'} to 1 if task graph edge ((s,r),(d,r')) is mapped to network link (u,v)
@@ -605,17 +670,29 @@ class BuddyNodeStrictOptimizer(Optimizer):
         objective = grb.quicksum(
             self.ecc.nodes[u].get_base_power() * self.z_vars[u] for u in self.set_U
         )
-        # Consider communication energy for both primary and backup tasks
         objective += grb.quicksum(
-            self.ecc.get_comm_energy(
-                u, v, self.task_graph.edges[(s, d)].weight)
+            self.ecc.nodes[u].get_task_energy(
+                i,
+                self.task_graph.tasks[j].workload,
+                self.task_graph.tasks[j].max_width,
+                self.task_graph.tasks[j].type,
+                k,
+            )
+            * self.x_vars[j, r, u, i, k]
+            for u in self.set_U
+            for i in self.sets_I[u]
+            for j in self.set_J
+            for r in range(self.set_R[j])
+            for k in self.sets_K[u]
+        )
+        objective += grb.quicksum(
+            self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
             * self.y_vars[u, v, s, r, d, rdash]
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])
             for rdash in range(self.set_R[d])
         )
-
         objective += grb.quicksum(
             self.y_vars[u, v, s, r, d, rdash] * 100
             for u in self.set_U
@@ -624,53 +701,6 @@ class BuddyNodeStrictOptimizer(Optimizer):
             for r in range(self.set_R[s])
             for rdash in range(self.set_R[d])
         )
-        if self.is_first_step:
-            objective += grb.quicksum(
-                self.ecc.nodes[u].get_task_energy(
-                    i,
-                    self.task_graph.tasks[j].workload,
-                    self.task_graph.tasks[j].max_width,
-                    self.task_graph.tasks[j].type,
-                    k,
-                )
-                * self.x_vars[j, r, u, i, k]
-                for u in self.set_U
-                for i in self.sets_I[u]
-                for j in self.set_J
-                for r in range(self.set_R[j])
-                for k in self.sets_K[u]
-            )
-        else:
-            objective += grb.quicksum(
-                self.ecc.nodes[u].get_task_energy(
-                    i,
-                    self.task_graph.tasks[j].workload,
-                    self.task_graph.tasks[j].max_width,
-                    self.task_graph.tasks[j].type,
-                    k,
-                )
-                * self.x_vars[j, 0, u, i, k]
-                for u in self.set_U
-                for i in self.sets_I[u]
-                for j in self.set_J
-                for k in self.sets_K[u]
-            )
-            for j in self.set_J:
-                for r in range(1, self.set_R[j]):
-                    objective += grb.quicksum(
-                        self.ecc.nodes[u].get_task_energy(
-                            i,
-                            self.task_graph.tasks[j].workload,
-                            self.task_graph.tasks[j].max_width,
-                            self.task_graph.tasks[j].type,
-                            k,
-                        )
-                        * self.x_vars[j, r, u, i, k]
-                        * (self.ecc.nodes[u].failure_rate ** r)
-                        for u in self.set_U
-                        for i in self.sets_I[u]
-                        for k in self.sets_K[u]
-                    )
 
         return objective
 

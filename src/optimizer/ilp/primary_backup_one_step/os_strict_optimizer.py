@@ -1,5 +1,5 @@
 from src.optimizer.optimizer import Optimizer
-from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import Method, Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 from src.optimizer.optimizer_enums import TaskStatus
@@ -13,9 +13,10 @@ import os
 
 class OneStepStrictOptimizer(Optimizer):
 
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_ONE_STEP):
         super().__init__(task_graph, ecc)
         self.is_first_step = is_first_step
+        self.method_type = method_type
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
         self.opt_model.setParam("TimeLimit", timeout)

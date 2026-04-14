@@ -1,11 +1,13 @@
 from src.optimizer.ilp.iterative_failure.if_strict_optimizer import StrictOptimizer
+from src.optimizer.optimizer_enums import Method
 import gurobipy as grb
+
 
 
 class RelaxedOptimizer(StrictOptimizer):
 
-    def __init__(self, task_graph, ecc, timeout):
-        super().__init__(task_graph, ecc, timeout)
+    def __init__(self, task_graph, ecc, timeout, method_type=Method.ITERATIVE_FAILURE):
+        super().__init__(task_graph, ecc, timeout, method_type)
 
     def set_network_constraints(self):
         # Constraint: force y_{u,v,r,s} to 1 if task graph edge (r,s) is mapped to network link (u,v)

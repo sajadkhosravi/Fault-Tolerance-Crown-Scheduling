@@ -12,7 +12,7 @@ from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneSte
 from src.optimizer.ilp.primary_backup_one_step.os_relaxed_optimizer import OneStepRelaxedOptimizer
 from src.optimizer.ilp.buddy_node.bn_strict_optimizer import BuddyNodeStrictOptimizer
 from src.optimizer.ilp.buddy_node.bn_relaxed_optimizer import BuddyNodeRelaxedOptimizer
-from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import Method, Status as OPT_STATUS
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 
@@ -144,7 +144,7 @@ class Runner:
             result_path = path.join(result_path, run_conf["steps"][step]["name"])
 
             optimizer = self.get_optimizer(method, method_type)(
-                self.task_graph, self.ecc, self.opt_timeout, result_path, step == 0
+                self.task_graph, self.ecc, self.opt_timeout, result_path, step == 0, Method(method_type)
             )
 
             deadline = optimizer.set_deadline(

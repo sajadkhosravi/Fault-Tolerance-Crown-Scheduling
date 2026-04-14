@@ -1,5 +1,5 @@
 from src.optimizer.optimizer import Optimizer
-from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import Method, Status as OPT_STATUS
 from src.optimizer.optimizer_enums import TaskStatus
 from src.component.architecture.node_status import Status as NodeStatus
 from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
@@ -13,9 +13,10 @@ import os
 
 class TwoStepsStrictOptimizer(Optimizer):
 
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True):
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
         super().__init__(task_graph, ecc)
         self.is_first_step = is_first_step
+        self.method_type = method_type
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
         self.opt_model.setParam("TimeLimit", timeout)
@@ -103,59 +104,75 @@ class TwoStepsStrictOptimizer(Optimizer):
                 self.previous_node_mapping[(int(row["task"]), int(row["replica"]))] = (
                     int(row["node"])
                 )
-                if preserve_mapping_level == PreserveMappingLevel.NODE:
-                    self.opt_model.addConstr(
-                        grb.quicksum(
-                            self.x_vars[
-                                int(row["task"]),
-                                int(row["replica"]),
-                                int(row["node"]),
-                                i,
-                                k,
-                            ]
-                            for i in self.sets_I[int(row["node"])]
-                            for k in self.sets_K[int(row["node"])]
+                if self.ecc.nodes[int(row["node"])].layer == "EDGE":
+                    if preserve_mapping_level == PreserveMappingLevel.NODE:
+                        self.opt_model.addConstr(
+                            grb.quicksum(
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    int(row["node"]),
+                                    i,
+                                    k,
+                                ]
+                                for i in self.sets_I[int(row["node"])]
+                                for k in self.sets_K[int(row["node"])]
+                            )
+                            == 1,
+                            name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
+                                int(row["task"]), int(row["replica"]), int(row["node"])
+                            ),
                         )
-                        == 1,
-                        name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
-                            int(row["task"]), int(row["replica"]), int(row["node"])
-                        ),
-                    )
-                elif preserve_mapping_level == PreserveMappingLevel.CORE:
-                    self.opt_model.addConstr(
-                        grb.quicksum(
-                            self.x_vars[
+                    elif preserve_mapping_level == PreserveMappingLevel.CORE:
+                        self.opt_model.addConstr(
+                            grb.quicksum(
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    int(row["node"]),
+                                    int(row["group"]),
+                                    k,
+                                ]
+                                for k in self.sets_K[int(row["node"])]
+                            )
+                            == 1,
+                            name="constraint_premapped_task_{0}_replica_{1}_on_{2}_core_group_{3}".format(
                                 int(row["task"]),
                                 int(row["replica"]),
                                 int(row["node"]),
                                 int(row["group"]),
-                                k,
-                            ]
-                            for k in self.sets_K[int(row["node"])]
+                            ),
                         )
-                        == 1,
-                        name="constraint_premapped_task_{0}_replica_{1}_on_{2}_core_group_{3}".format(
+                    elif preserve_mapping_level == PreserveMappingLevel.DVFS:
+                        self.x_vars[
                             int(row["task"]),
                             int(row["replica"]),
                             int(row["node"]),
                             int(row["group"]),
-                        ),
-                    )
-                elif preserve_mapping_level == PreserveMappingLevel.DVFS:
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.LB, 1.0)
+                        self.x_vars[
+                            int(row["task"]),
+                            int(row["replica"]),
+                            int(row["node"]),
+                            int(row["group"]),
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.UB, 1.0)
+                else:
                     self.x_vars[
-                        int(row["task"]),
-                        int(row["replica"]),
-                        int(row["node"]),
-                        int(row["group"]),
-                        int(row["frequency"]),
-                    ].setAttr(grb.GRB.Attr.LB, 1.0)
+                            int(row["task"]),
+                            int(row["replica"]),
+                            int(row["node"]),
+                            int(row["group"]),
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.LB, 1.0)
                     self.x_vars[
-                        int(row["task"]),
-                        int(row["replica"]),
-                        int(row["node"]),
-                        int(row["group"]),
-                        int(row["frequency"]),
-                    ].setAttr(grb.GRB.Attr.UB, 1.0)
+                            int(row["task"]),
+                            int(row["replica"]),
+                            int(row["node"]),
+                            int(row["group"]),
+                            int(row["frequency"]),
+                        ].setAttr(grb.GRB.Attr.UB, 1.0)
 
         for y_val_df_row in y_val_df.iterrows():
             row = y_val_df_row[1]
