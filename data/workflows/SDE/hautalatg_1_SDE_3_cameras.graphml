@@ -54,42 +54,42 @@
       <data key="v_instance">0</data>
     </node>
     <node id="n6">
-      <data key="v_workload">23</data>
+      <data key="v_workload">30</data>
       <data key="v_max_width">1024</data>
       <data key="v_task_type">FMULT</data>
       <data key="v_task_name">sobel1</data>
       <data key="v_instance">0</data>
     </node>
     <node id="n7">
-      <data key="v_workload">23</data>
+      <data key="v_workload">30</data>
       <data key="v_max_width">1024</data>
       <data key="v_task_type">FMULT</data>
       <data key="v_task_name">sobel2</data>
       <data key="v_instance">0</data>
     </node>
     <node id="n8">
-      <data key="v_workload">23</data>
+      <data key="v_workload">30</data>
       <data key="v_max_width">1024</data>
       <data key="v_task_type">FMULT</data>
       <data key="v_task_name">sobel3</data>
       <data key="v_instance">0</data>
     </node>
     <node id="n9">
-      <data key="v_workload">1373</data>
+      <data key="v_workload">1613</data>
       <data key="v_max_width">1024</data>
       <data key="v_task_type">SIMD</data>
       <data key="v_task_name">sad12</data>
       <data key="v_instance">0</data>
     </node>
     <node id="n10">
-      <data key="v_workload">1373</data>
+      <data key="v_workload">1613</data>
       <data key="v_max_width">1024</data>
       <data key="v_task_type">SIMD</data>
       <data key="v_task_name">sad13</data>
       <data key="v_instance">0</data>
     </node>
     <node id="n11">
-      <data key="v_workload">1373</data>
+      <data key="v_workload">1613</data>
       <data key="v_max_width">1024</data>
       <data key="v_task_type">SIMD</data>
       <data key="v_task_name">sad23</data>
