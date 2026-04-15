@@ -81,21 +81,22 @@ class Optimizer:
         }
 
     def check_required_constraint(self):
-        #TODO: Adapt that
         for u, v in self.ecc.network_links:
-            for r, s in self.task_graph.edges:
-                var0 = self.y_vars[u, v, r, s].X
-                var1 = 0
-                var2 = 0
-                for i in self.sets_I[u]:
-                    for k in self.sets_K[u]:
-                        var1 += self.x_vars[u, i, r, k].X
-                for idash in self.sets_I[v]:
-                    for kdash in self.sets_K[v]:
-                        var2 += self.x_vars[v, idash, s, kdash].X
+            for s, d in self.task_graph.edges:
+                for r in range(0,self.task_graph.backup + 1):
+                    for rdash in range(0,self.task_graph.backup + 1):
+                        var0 = self.y_vars[u, v, s, r, d, rdash].X
+                        var1 = 0
+                        var2 = 0
+                        for i in self.sets_I[u]:
+                            for k in self.sets_K[u]:
+                                var1 += self.x_vars[s, r, u, i, k].X
+                        for idash in self.sets_I[v]:
+                            for kdash in self.sets_K[v]:
+                                var2 += self.x_vars[s, r, v, idash, kdash].X
 
-                if var0 < var1 + var2 - 1:
-                    return False
+                        if var0 < var1 + var2 - 1:
+                            return False
 
         return True
 
