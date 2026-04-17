@@ -104,75 +104,59 @@ class TwoStepsStrictOptimizer(Optimizer):
                 self.previous_node_mapping[(int(row["task"]), int(row["replica"]))] = (
                     int(row["node"])
                 )
-                if self.ecc.nodes[int(row["node"])].layer == "EDGE":
-                    if preserve_mapping_level == PreserveMappingLevel.NODE:
-                        self.opt_model.addConstr(
-                            grb.quicksum(
-                                self.x_vars[
-                                    int(row["task"]),
-                                    int(row["replica"]),
-                                    int(row["node"]),
-                                    i,
-                                    k,
-                                ]
-                                for i in self.sets_I[int(row["node"])]
-                                for k in self.sets_K[int(row["node"])]
-                            )
-                            == 1,
-                            name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
-                                int(row["task"]), int(row["replica"]), int(row["node"])
-                            ),
+                if preserve_mapping_level == PreserveMappingLevel.NODE:
+                    self.opt_model.addConstr(
+                        grb.quicksum(
+                            self.x_vars[
+                                int(row["task"]),
+                                int(row["replica"]),
+                                int(row["node"]),
+                                i,
+                                k,
+                            ]
+                            for i in self.sets_I[int(row["node"])]
+                            for k in self.sets_K[int(row["node"])]
                         )
-                    elif preserve_mapping_level == PreserveMappingLevel.CORE:
-                        self.opt_model.addConstr(
-                            grb.quicksum(
-                                self.x_vars[
-                                    int(row["task"]),
-                                    int(row["replica"]),
-                                    int(row["node"]),
-                                    int(row["group"]),
-                                    k,
-                                ]
-                                for k in self.sets_K[int(row["node"])]
-                            )
-                            == 1,
-                            name="constraint_premapped_task_{0}_replica_{1}_on_{2}_core_group_{3}".format(
+                        == 1,
+                        name="constraint_premapped_task_{0}_replica_{1}_on_{2}".format(
+                            int(row["task"]), int(row["replica"]), int(row["node"])
+                        ),
+                    )
+                elif preserve_mapping_level == PreserveMappingLevel.CORE:
+                    self.opt_model.addConstr(
+                        grb.quicksum(
+                            self.x_vars[
                                 int(row["task"]),
                                 int(row["replica"]),
                                 int(row["node"]),
                                 int(row["group"]),
-                            ),
+                                k,
+                            ]
+                            for k in self.sets_K[int(row["node"])]
                         )
-                    elif preserve_mapping_level == PreserveMappingLevel.DVFS:
-                        self.x_vars[
+                        == 1,
+                        name="constraint_premapped_task_{0}_replica_{1}_on_{2}_core_group_{3}".format(
                             int(row["task"]),
                             int(row["replica"]),
                             int(row["node"]),
                             int(row["group"]),
-                            int(row["frequency"]),
-                        ].setAttr(grb.GRB.Attr.LB, 1.0)
-                        self.x_vars[
-                            int(row["task"]),
-                            int(row["replica"]),
-                            int(row["node"]),
-                            int(row["group"]),
-                            int(row["frequency"]),
-                        ].setAttr(grb.GRB.Attr.UB, 1.0)
-                else:
+                        ),
+                    )
+                elif preserve_mapping_level == PreserveMappingLevel.DVFS:
                     self.x_vars[
-                            int(row["task"]),
-                            int(row["replica"]),
-                            int(row["node"]),
-                            int(row["group"]),
-                            int(row["frequency"]),
-                        ].setAttr(grb.GRB.Attr.LB, 1.0)
+                        int(row["task"]),
+                        int(row["replica"]),
+                        int(row["node"]),
+                        int(row["group"]),
+                        int(row["frequency"]),
+                    ].setAttr(grb.GRB.Attr.LB, 1.0)
                     self.x_vars[
-                            int(row["task"]),
-                            int(row["replica"]),
-                            int(row["node"]),
-                            int(row["group"]),
-                            int(row["frequency"]),
-                        ].setAttr(grb.GRB.Attr.UB, 1.0)
+                        int(row["task"]),
+                        int(row["replica"]),
+                        int(row["node"]),
+                        int(row["group"]),
+                        int(row["frequency"]),
+                    ].setAttr(grb.GRB.Attr.UB, 1.0)
 
         for y_val_df_row in y_val_df.iterrows():
             row = y_val_df_row[1]
