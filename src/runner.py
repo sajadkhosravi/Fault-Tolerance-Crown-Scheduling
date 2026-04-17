@@ -4,8 +4,8 @@ from src.component.tasks.relaxed_task_graph import RelaxedTaskGraph
 from src.component.tasks.task_graph import TaskGraph
 from src.optimizer.ilp.iterative_failure.if_relaxed_optimizer import RelaxedOptimizer
 from src.optimizer.ilp.iterative_failure.if_strict_optimizer import StrictOptimizer
-from src.optimizer.sast.relaxedHeuristic import RelaxedSAST
-from src.optimizer.sast.strictHeuristic import StrictSAST
+from src.optimizer.sast.iterative_failure.if_relaxed_heuristic import RelaxedSAST
+from src.optimizer.sast.iterative_failure.if_strict_heuristic import StrictSAST
 from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoStepsStrictOptimizer
 from src.optimizer.ilp.primary_backup_two_steps.ts_relaxed_optimizer import TwoStepsRelaxedOptimizer
 from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneStepStrictOptimizer

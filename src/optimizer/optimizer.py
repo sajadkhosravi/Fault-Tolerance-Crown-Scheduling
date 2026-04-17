@@ -25,7 +25,7 @@ class Optimizer:
 
         self.deadline = 0.0
 
-    def initialize_variables(self, last_round_results):
+    def initialize_variables(self):
         pass
 
     def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
@@ -119,7 +119,7 @@ class Optimizer:
             "nodes_df": nodes_df
         }
 
-    def get_results(self, status, opt_time):
+    def get_results(self, status, opt_time, method, method_type, preserve_mapping_level):
         return {}
 
     def print_results(self, result, output_path):

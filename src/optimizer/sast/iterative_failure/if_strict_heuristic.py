@@ -1,20 +1,26 @@
+from src.optimizer.optimizer_enums import TaskStatus
 from src.optimizer.optimizer import Optimizer
-from src.optimizer.optimizer_enums import Status as OPT_STATUS
+from src.component.architecture.node_status import Status as NodeStatus
+from src.optimizer.optimizer_enums import Method, Status as OPT_STATUS
+from src.optimizer.optimizer_enums import MappingLevel as PreserveMappingLevel
 from queue import Queue
 import pandas as pd
 import time
 
 
 class StrictSAST(Optimizer):
-    def __init__(self, task_graph, ecc, timeout):
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
         super().__init__(task_graph, ecc)
+        self.is_first_step = is_first_step
+        self.method_type = method_type
         self.workload_slack = [[] for _ in range(self.ecc.get_num_nodes())]
         self.outgoing_channel_slack = []
         self.incoming_channel_slack = []
         self.active_nodes = [0] * self.ecc.get_num_nodes()
         cloud_id = self.ecc.get_node_ids_by_layer("CLOUD")[0]
         self.active_nodes[cloud_id] = 1
-        self.task_mapping = pd.DataFrame(columns=["Task", "Node", "Core Group", "Frequency", "IsMapped", "Instance"])
+        self.failed_nodes = []
+        self.task_mapping = pd.DataFrame(columns=["task", "replica", "node", "core_group", "frequency", "is_mapped", "instance"])
         self.last_round_mapped_tasks = []
 
     def get_node_available_outgoing_links_volume(self, node, dest_layer_idx):
@@ -25,15 +31,15 @@ class StrictSAST(Optimizer):
 
     def get_predecessor_tasks_mapping_info(self, t_id):
         predecessors = self.task_graph.get_predecessor_tasks(t_id)
-        return self.task_mapping.loc[self.task_mapping["Task"].isin(predecessors)]
+        return self.task_mapping.loc[self.task_mapping["task"].isin(predecessors)]
 
     def is_ready_to_map(self, t_id, predecessors_mapping_info):
         predecessors = self.task_graph.get_predecessor_tasks(t_id)
         return len(predecessors) == len(predecessors_mapping_info)
 
     def is_mapped(self, t_id):
-        mapping_info = self.task_mapping[self.task_mapping["Task"] == t_id]
-        return len(mapping_info) > 0 and mapping_info.iloc[0]["IsMapped"]
+        mapping_info = self.task_mapping[self.task_mapping["task"] == t_id]
+        return len(mapping_info) > 0 and mapping_info.iloc[0]["is_mapped"]
 
     def get_core_groups_sorted(self, node, max_width):
         needed_cores = max_width
@@ -46,31 +52,105 @@ class StrictSAST(Optimizer):
             data[group] = self.workload_slack[node.id][group - 1]
         return sorted(data, key=lambda x: data[x], reverse=True)
 
+    def initialize_variables(self):
+        # Initialize channel slack vector
+        for u in range(self.ecc.get_num_nodes()):
+            self.outgoing_channel_slack.append(
+                [
+                    self.ecc.get_node_outgoing_links_volume(u, "DEVICE", self.deadline),
+                    self.ecc.get_node_outgoing_links_volume(u, "EDGE", self.deadline),
+                    self.ecc.get_node_outgoing_links_volume(u, "CLOUD", self.deadline),
+                ]
+            )
+            self.incoming_channel_slack.append(
+                [
+                    self.ecc.get_node_incoming_links_volume(u, "DEVICE", self.deadline),
+                    self.ecc.get_node_incoming_links_volume(u, "EDGE", self.deadline),
+                    self.ecc.get_node_incoming_links_volume(u, "CLOUD", self.deadline),
+                ]
+            )
 
-    def initialize_variables(self, last_round_results):
+        self.failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
+        # Initialize workload slack vector
+        for layer in self.ecc.layers:
+            layer_nodes = self.ecc.get_node_ids_by_layer(layer)
+            for u in layer_nodes:
+                if u in self.failed_nodes:
+                    available_workload = 0.0
+                else:
+                    available_workload = self.deadline
+                workload_time_array = [available_workload] * self.ecc.nodes[u].num_core_groups
+                self.workload_slack[u] = workload_time_array
+
+    def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
         num_nodes = self.ecc.get_num_nodes()
-        self.slacks_init()
 
         if "workload_slack" in last_round_results:
-            last_round_deadline = last_round_results["deadline"]
             for u in range(num_nodes):
                 if u < len(last_round_results["workload_slack"]):
-                    self.incoming_channel_slack[u][0] = self.incoming_channel_slack[u][0] - self.ecc.get_node_incoming_links_volume(u, "DEVICE", last_round_deadline) + last_round_results["incoming_channel_slack"][u][0]
-                    self.incoming_channel_slack[u][1] = self.incoming_channel_slack[u][1] - self.ecc.get_node_incoming_links_volume(u, "EDGE", last_round_deadline) + last_round_results["incoming_channel_slack"][u][1]
-                    self.incoming_channel_slack[u][2] = self.incoming_channel_slack[u][2] - self.ecc.get_node_incoming_links_volume(u, "CLOUD", last_round_deadline) + last_round_results["incoming_channel_slack"][u][2]
+                    if u not in self.failed_nodes:
+                        self.incoming_channel_slack[u][0] = last_round_results["incoming_channel_slack"][u][0]
+                        self.incoming_channel_slack[u][1] = last_round_results["incoming_channel_slack"][u][1]
+                        self.incoming_channel_slack[u][2] = last_round_results["incoming_channel_slack"][u][2]
 
-                    self.outgoing_channel_slack[u][0] = self.outgoing_channel_slack[u][0] - self.ecc.get_node_outgoing_links_volume(u, "DEVICE",last_round_deadline) + last_round_results["outgoing_channel_slack"][u][0]
-                    self.outgoing_channel_slack[u][1] = self.outgoing_channel_slack[u][1] - self.ecc.get_node_outgoing_links_volume(u, "EDGE",last_round_deadline) + last_round_results["outgoing_channel_slack"][u][1]
-                    self.outgoing_channel_slack[u][2] = self.outgoing_channel_slack[u][2] - self.ecc.get_node_outgoing_links_volume(u, "CLOUD", last_round_deadline) + last_round_results["outgoing_channel_slack"][u][2]
+                        self.outgoing_channel_slack[u][0] = last_round_results["outgoing_channel_slack"][u][0]
+                        self.outgoing_channel_slack[u][1] = last_round_results["outgoing_channel_slack"][u][1]
+                        self.outgoing_channel_slack[u][2] = last_round_results["outgoing_channel_slack"][u][2]
 
-                    self.active_nodes[u] = last_round_results["active_nodes"][u]
+                        self.active_nodes[u] = last_round_results["active_nodes"][u]
 
             for i in range(len(last_round_results["task_mapping"])):
                 row = last_round_results["task_mapping"].iloc[i]
-                self.task_mapping.loc[len(self.task_mapping)] = [row["Task"], row["Node"], row["Core Group"], len(self.ecc.nodes[row["Node"]].frequencies) - 1, row["IsMapped"], row["Instance"]]
-                self.last_round_mapped_tasks.append(row["Task"])
-                self.workload_slack[row["Node"]][row["Core Group"]-1] = self.workload_slack[row["Node"]][row["Core Group"]-1] - self.ecc.nodes[row["Node"]].get_task_runtime(row["Core Group"], self.task_graph.tasks[row["Task"]].workload, self.task_graph.tasks[row["Task"]].max_width, self.task_graph.tasks[row["Task"]].type, -1)
+                t_id = row["task"]
+                node = row["node"]
+                core_group = row["core_group"]
+                frequency = row["frequency"]
+                core_groups = self.get_core_groups_sorted(self.ecc.nodes[node], self.task_graph.tasks[t_id].max_width)
+                largest_core_group = core_groups[0]
+                highest_frequency = len(self.ecc.nodes[node].frequencies) - 1
 
+                if node not in self.failed_nodes:
+                    if preserve_mapping_level == PreserveMappingLevel.NODE:
+                        self.task_mapping.loc[len(self.task_mapping)] = [t_id, 0, node, largest_core_group,
+                                                                         highest_frequency, row["is_mapped"],
+                                                                         row["instance"]]
+                        self.workload_slack[node][largest_core_group - 1] = self.workload_slack[node][
+                                                                                largest_core_group - 1] - \
+                                                                            self.ecc.nodes[node].get_task_runtime(
+                                                                                largest_core_group,
+                                                                                self.task_graph.tasks[t_id].workload,
+                                                                                self.task_graph.tasks[t_id].max_width,
+                                                                                self.task_graph.tasks[t_id].type,
+                                                                                highest_frequency)
+
+                    elif preserve_mapping_level == PreserveMappingLevel.CORE:
+                        self.task_mapping.loc[len(self.task_mapping)] = [t_id, 0, node, core_group, highest_frequency,
+                                                                         row["is_mapped"], row["instance"]]
+                        self.workload_slack[node][core_group - 1] = self.workload_slack[node][core_group - 1] - \
+                                                                    self.ecc.nodes[node].get_task_runtime(core_group,
+                                                                                                          self.task_graph.tasks[
+                                                                                                              t_id].workload,
+                                                                                                          self.task_graph.tasks[
+                                                                                                              t_id].max_width,
+                                                                                                          self.task_graph.tasks[
+                                                                                                              t_id].type,
+                                                                                                          highest_frequency)
+
+                    elif preserve_mapping_level == PreserveMappingLevel.DVFS:
+                        self.task_mapping.loc[len(self.task_mapping)] = [t_id, 0, node, core_group, frequency,
+                                                                         row["is_mapped"], row["instance"]]
+                        self.workload_slack[node][core_group - 1] = self.workload_slack[node][core_group - 1] - \
+                                                                    self.ecc.nodes[node].get_task_runtime(core_group,
+                                                                                                          self.task_graph.tasks[
+                                                                                                              t_id].workload,
+                                                                                                          self.task_graph.tasks[
+                                                                                                              t_id].max_width,
+                                                                                                          self.task_graph.tasks[
+                                                                                                              t_id].type,
+                                                                                                          frequency)
+
+                    if preserve_mapping_level != PreserveMappingLevel.DISABLED:
+                        self.last_round_mapped_tasks.append(t_id)
 
     def is_assignable(self, node, core_group, task, predecessors_info, required_time, outgoing_channel_slack,
                       incoming_channel_slack, workload_slack):
@@ -78,22 +158,22 @@ class StrictSAST(Optimizer):
         channel_assignment_status = True
 
         for i in range(len(predecessors_info)):
-            if node.id == predecessors_info.iloc[i]["Node"]:
+            if node.id == predecessors_info.iloc[i]["node"]:
                 continue
-            remained_outgoing_channel_volume = outgoing_channel_slack[predecessors_info.iloc[i]["Node"]][
+            remained_outgoing_channel_volume = outgoing_channel_slack[predecessors_info.iloc[i]["node"]][
                                                    node.layer_idx] - self.task_graph.edges[
-                                                   (predecessors_info.iloc[i]["Task"], task.id)].weight
+                                                   (predecessors_info.iloc[i]["task"], task.id)].weight
             remained_incoming_channel_volume = incoming_channel_slack[node.id][
-                                                   self.ecc.nodes[predecessors_info.iloc[i]["Node"]].layer_idx] - \
+                                                   self.ecc.nodes[predecessors_info.iloc[i]["node"]].layer_idx] - \
                                                self.task_graph.edges[
-                                                   (predecessors_info.iloc[i]["Task"], task.id)].weight
+                                                   (predecessors_info.iloc[i]["task"], task.id)].weight
 
             if remained_outgoing_channel_volume < 0 or remained_incoming_channel_volume < 0:
                 channel_assignment_status = False
                 break
-            outgoing_channel_slack[predecessors_info.iloc[i]["Node"]][node.layer_idx] = remained_outgoing_channel_volume
+            outgoing_channel_slack[predecessors_info.iloc[i]["node"]][node.layer_idx] = remained_outgoing_channel_volume
             incoming_channel_slack[node.id][
-                self.ecc.nodes[predecessors_info.iloc[i]["Node"]].layer_idx] = remained_incoming_channel_volume
+                self.ecc.nodes[predecessors_info.iloc[i]["node"]].layer_idx] = remained_incoming_channel_volume
 
         core_groups = [core_group]
         core_groups = core_groups + node.get_parent_core_groups(core_group)
@@ -177,31 +257,6 @@ class StrictSAST(Optimizer):
             candidates[n_id] = energy_norm + available_workload_norm
         return sorted(candidates, key=lambda x: candidates[x])
 
-    def slacks_init(self):
-        # Initialize channel slack vector
-        for u in range(self.ecc.get_num_nodes()):
-            self.outgoing_channel_slack.append(
-                [
-                    self.ecc.get_node_outgoing_links_volume(u, "DEVICE", self.deadline),
-                    self.ecc.get_node_outgoing_links_volume(u, "EDGE", self.deadline),
-                    self.ecc.get_node_outgoing_links_volume(u, "CLOUD", self.deadline),
-                ]
-            )
-            self.incoming_channel_slack.append(
-                [
-                    self.ecc.get_node_incoming_links_volume(u, "DEVICE", self.deadline),
-                    self.ecc.get_node_incoming_links_volume(u, "EDGE", self.deadline),
-                    self.ecc.get_node_incoming_links_volume(u, "CLOUD", self.deadline),
-                ]
-            )
-
-        # Initialize workload slack vector
-        for layer in self.ecc.layers:
-            layer_nodes = self.ecc.get_node_ids_by_layer(layer)
-            for u in layer_nodes:
-                workload_time_array = [self.deadline] * self.ecc.nodes[u].num_core_groups
-                self.workload_slack[u] = workload_time_array
-
     def seeding(self):
         current_device_idx = 0
         devices = self.ecc.get_node_ids_by_layer("DEVICE")
@@ -214,8 +269,8 @@ class StrictSAST(Optimizer):
             task = self.task_graph.tasks[t_id]
             current_device = self.ecc.nodes[devices[current_device_idx]]
             core_groups = self.get_core_groups_sorted(current_device, self.task_graph.tasks[t_id].max_width)
-            if self.assign(current_device, core_groups[0], task, pd.DataFrame(), -1):
-                self.task_mapping.loc[len(self.task_mapping)] = [task.id, current_device.id, core_groups[0],
+            if self.assign(current_device, core_groups[0], task, pd.DataFrame(), len(current_device.frequencies) - 1):
+                self.task_mapping.loc[len(self.task_mapping)] = [task.id, 0, current_device.id, core_groups[0],
                                                                  len(current_device.frequencies) - 1, True,
                                                                  task.instance]
                 self.active_nodes[current_device.id] = 1
@@ -233,7 +288,7 @@ class StrictSAST(Optimizer):
             task = self.task_graph.tasks[t_id]
             core_groups = self.get_core_groups_sorted(cloud_node, task.max_width)
             if self.assign(cloud_node, core_groups[0], task, pd.DataFrame(), -1):
-                self.task_mapping.loc[len(self.task_mapping)] = [task.id, cloud_id, core_groups[0],
+                self.task_mapping.loc[len(self.task_mapping)] = [task.id, 0, cloud_id, core_groups[0],
                                                                  len(cloud_node.frequencies) - 1, True,
                                                                  task.instance]
             else:
@@ -252,6 +307,8 @@ class StrictSAST(Optimizer):
             for candidate in mapping_candidate_in_layer:
                 candidate_layer_idx = self.ecc.nodes[candidate].layer_idx
                 if only_edge and candidate_layer_idx == 0:
+                    continue
+                if candidate in self.failed_nodes:
                     continue
                 for i in range(len(pred_nodes)):
                     if candidate == pred_nodes[i]:
@@ -280,15 +337,16 @@ class StrictSAST(Optimizer):
                 continue
             if not self.is_mapped(current_task_id):
                 predecessors_mapping_info = self.get_predecessor_tasks_mapping_info(current_task_id)
-                mapped_nodes = predecessors_mapping_info["Node"].tolist()
-                mapped_tasks = predecessors_mapping_info["Task"].tolist()
+                predecessors_mapped_nodes = predecessors_mapping_info["node"].tolist()
+                predecessors_mapped_tasks = predecessors_mapping_info["task"].tolist()
 
-                mapping_candidate_nodes = self.ecc.get_connected_nodes(mapped_nodes)
+                mapping_candidate_nodes = self.ecc.get_connected_nodes(predecessors_mapped_nodes)
                 feasible_candidates = self.remove_infeasible_candidates(current_task_id, mapping_candidate_nodes,
-                                                                        mapped_nodes, mapped_tasks)
+                                                                        predecessors_mapped_nodes,
+                                                                        predecessors_mapped_tasks)
                 mapping_candidate_nodes = self.get_sorted_mapping_candidate_by_energy_and_workload(feasible_candidates,
-                                                                                                   mapped_nodes,
-                                                                                                   mapped_tasks,
+                                                                                                   predecessors_mapped_nodes,
+                                                                                                   predecessors_mapped_tasks,
                                                                                                    current_task_id)
                 is_assigned = False
                 current_task = self.task_graph.tasks[current_task_id]
@@ -296,8 +354,8 @@ class StrictSAST(Optimizer):
                     node = self.ecc.nodes[n_id]
                     core_groups = self.get_core_groups_sorted(node, current_task.max_width)
                     for i in core_groups:
-                        if self.assign(node, i, current_task, predecessors_mapping_info, -1):
-                            self.task_mapping.loc[len(self.task_mapping)] = [current_task_id, n_id, i,
+                        if self.assign(node, i, current_task, predecessors_mapping_info, len(node.frequencies) - 1):
+                            self.task_mapping.loc[len(self.task_mapping)] = [current_task_id, 0, n_id, i,
                                                                              len(node.frequencies) - 1, True,
                                                                              current_task.instance]
                             self.active_nodes[n_id] = 1
@@ -318,18 +376,18 @@ class StrictSAST(Optimizer):
 
     def tune_mapping(self):
         for j in range(len(self.task_mapping)):
-            self.task_mapping.loc[j, "node type"] = self.ecc.nodes[self.task_mapping.iloc[j]["Node"]].layer_idx
-            previous_mapping = self.task_mapping.iloc[j]
-            current_core_group = previous_mapping["Core Group"]
-            current_frequency = previous_mapping["Frequency"]
+            self.task_mapping.loc[j, "node_type"] = self.ecc.nodes[self.task_mapping.iloc[j]["node"]].layer_idx
+            old_mapping = self.task_mapping.iloc[j]
+            current_core_group = old_mapping["core_group"]
+            current_frequency = old_mapping["frequency"]
             selected_core_group = -1
             selected_frequency = -2
 
-            node = self.ecc.nodes[previous_mapping["Node"]]
-            task = self.task_graph.tasks[previous_mapping["Task"]]
-            sorted_group_frequency_list = node.get_required_energy_on_different_groups_and_frequencies(task)
+            node = self.ecc.nodes[old_mapping["node"]]
+            t_id = self.task_graph.tasks[old_mapping["task"]]
+            sorted_group_frequency_list = node.get_required_energy_on_different_groups_and_frequencies(t_id)
 
-            if self.task_mapping.iloc[j]["Task"] in self.last_round_mapped_tasks:
+            if self.task_mapping.iloc[j]["task"] in self.last_round_mapped_tasks:
                 acceptable_groups = []
                 for ik in sorted_group_frequency_list:
                     ik_arr = ik.split("-")
@@ -337,30 +395,28 @@ class StrictSAST(Optimizer):
                         acceptable_groups.append(ik)
                 sorted_group_frequency_list = acceptable_groups
 
-            self.unassign(node, current_core_group, task, current_frequency)
+            self.unassign(node, current_core_group, t_id, current_frequency)
             for ik in sorted_group_frequency_list:
                 ik_arr = ik.split("-")
-                if self.assign(node, int(ik_arr[0]), task, pd.DataFrame(), int(ik_arr[1])):
+                if self.assign(node, int(ik_arr[0]), t_id, pd.DataFrame(), int(ik_arr[1])):
                     selected_core_group = int(ik_arr[0])
                     selected_frequency = int(ik_arr[1])
                     break
 
-            self.task_mapping.loc[j, "Core Group"] = selected_core_group
-            self.task_mapping.loc[j, "Frequency"] = selected_frequency
+            self.task_mapping.loc[j, "core_group"] = selected_core_group
+            self.task_mapping.loc[j, "frequency"] = selected_frequency
 
     def optimize(self):
         start_time = time.perf_counter()
         if self.task_graph.num_tasks < 3:
             status = OPT_STATUS.INFEASIBLE
         else:
-            # self.slacks_init()
-
-            is_feasible = self.seeding()
+            is_feasible = self.seeding()  # OK
 
             if not is_feasible:
                 status = OPT_STATUS.INFEASIBLE
             else:
-                is_feasible = self.assignment()
+                is_feasible = self.assignment()  # OK
 
                 if not is_feasible:
                     status = OPT_STATUS.INFEASIBLE
@@ -374,33 +430,46 @@ class StrictSAST(Optimizer):
             "opt_time": optimization_time
         }
 
-    def get_results(self, status, opt_time):
+    def get_results(self, status, opt_time, method, method_type, preserve_mapping_level):
         if status == OPT_STATUS.INFEASIBLE:
             time_df = pd.DataFrame({
                 "time": [opt_time],
                 "status": [status.value],
-                "objective_value": [0.0]
+                "objective_value": [0.0],
+                "deadline": [self.deadline],
+                "method": [method],
+                "method_type": [method_type],
+                "preserve_mapping_level": [preserve_mapping_level],
             })
             return {
                 "status": status,
                 "opt_time_df": time_df,
-                "deadline": [self.deadline]
+                "deadline": [self.deadline],
+                "method": [method],
+                "method_type": [method_type],
+                "preserve_mapping_level": [preserve_mapping_level],
             }
 
         num_nodes = self.ecc.get_num_nodes()
-        mapping_df = pd.DataFrame(columns=["node", "group", "task", "frequency"])
+        mapping_df = pd.DataFrame(columns=["task", "replica", "node", "group", "frequency"])
         task_mapping_output_df = pd.DataFrame(
-            columns=["node", "node_layer", "instance", "task", "task_name", "task_type", "group", "frequency",
-                     "energy"])
+            columns=["node", "node_layer", "instance", "task", "task_name", "task_type", "replica", "group",
+                     "frequency", "energy", "execution_time", "status"])
 
         node_energy_consumption = pd.DataFrame(
-            columns=["node", "computation", "base_power", "communication", "overall", "power"])
+            columns=["node", "computation", "base_energy", "communication", "overall", "power"])
+
         overall_energy_consumption = pd.DataFrame(
-            columns=["base_power", "communication", "computation", "overall", "power"])
-        links_mapping_df = pd.DataFrame(columns=["link_source", "link_target", "edge_source", "edge_target"])
+            columns=["base_energy", "communication", "computation", "overall", "power"])
+
+        links_mapping_df = pd.DataFrame(
+            columns=["link_source", "link_target", "edge_source", "edge_source_replica", "edge_target",
+                     "edge_target_replica"])
+
         edge_mapping_output_df = pd.DataFrame(
             columns=["src_node", "src_node_layer", "target_node", "target_node_layer", "src_task", "src_task_name",
-                     "src_task_type", "target_task", "target_task_name", "target_task_type"])
+                     "src_task_type", "src_task_replica", "target_task", "target_task_name", "target_task_type",
+                     "target_task_replica"])
 
         base_energy_consumption = 0
         for i in range(len(self.ecc.nodes)):
@@ -410,56 +479,69 @@ class StrictSAST(Optimizer):
 
         execution_energy_consumption = 0
         for i in range(len(self.task_mapping)):
-            task = self.task_graph.tasks[self.task_mapping.iloc[i]["Task"]]
-            task_execution_energy_consumption = self.ecc.nodes[self.task_mapping.iloc[i]["Node"]].get_task_energy(
-                self.task_mapping.iloc[i]["Core Group"],
+            task = self.task_graph.tasks[self.task_mapping.iloc[i]["task"]]
+            task_execution_energy_consumption = self.ecc.nodes[self.task_mapping.iloc[i]["node"]].get_task_energy(
+                self.task_mapping.iloc[i]["core_group"],
                 task.workload,
                 task.max_width,
                 task.type,
-                self.task_mapping.iloc[i]["Frequency"]
+                self.task_mapping.iloc[i]["frequency"]
             )
 
             node_energy_consumption.loc[node_energy_consumption["node"] == self.task_mapping.iloc[i][
-                "Node"], "computation"] += task_execution_energy_consumption
+                "node"], "computation"] += task_execution_energy_consumption
             node_energy_consumption.loc[node_energy_consumption["node"] == self.task_mapping.iloc[i][
-                "Node"], "overall"] += task_execution_energy_consumption
+                "node"], "overall"] += task_execution_energy_consumption
             execution_energy_consumption += task_execution_energy_consumption
 
-            mapping_df.loc[len(mapping_df)] = [self.task_mapping.iloc[i]["Node"],
-                                               self.task_mapping.iloc[i]["Core Group"],
-                                               task.id,
-                                               self.task_mapping.iloc[i]["Frequency"]]
+            mapping_df.loc[len(mapping_df)] = [task.id,
+                                               0,
+                                               self.task_mapping.iloc[i]["node"],
+                                               self.task_mapping.iloc[i]["core_group"],
+                                               self.task_mapping.iloc[i]["frequency"]]
 
-            task_mapping_output_df.loc[len(task_mapping_output_df)] = [self.task_mapping.iloc[i]["Node"],
+            task_mapping_output_df.loc[len(task_mapping_output_df)] = [self.task_mapping.iloc[i]["node"],
                                                                        self.ecc.nodes[
-                                                                           self.task_mapping.iloc[i]["Node"]].layer,
+                                                                           self.task_mapping.iloc[i]["node"]].layer,
                                                                        task.instance,
                                                                        task.id,
                                                                        task.name,
                                                                        task.type,
-                                                                       self.task_mapping.iloc[i]["Core Group"],
-                                                                       self.task_mapping.iloc[i]["Frequency"],
-                                                                       task_execution_energy_consumption]
+                                                                       0,
+                                                                       self.task_mapping.iloc[i]["core_group"],
+                                                                       self.task_mapping.iloc[i]["frequency"],
+                                                                       task_execution_energy_consumption,
+                                                                       self.ecc.nodes[self.task_mapping.iloc[i][
+                                                                           "node"]].get_task_runtime(
+                                                                           self.task_mapping.iloc[i]["core_group"],
+                                                                           task.workload,
+                                                                           task.max_width,
+                                                                           task.type,
+                                                                           self.task_mapping.iloc[i]["frequency"],
+                                                                       ),
+                                                                       TaskStatus.ACTIVE.value
+                                                                       ]
+
 
         communication_energy_consumption = 0
 
-        for r, s in self.task_graph.edges:
-            src_node_id = self.task_mapping.loc[self.task_mapping["Task"] == r].iloc[0]["Node"]
-            dest_node_id = self.task_mapping.loc[self.task_mapping["Task"] == s].iloc[0]["Node"]
+        for s, d in self.task_graph.edges:
+            src_node_id = self.task_mapping.loc[self.task_mapping["task"] == s].iloc[0]["node"]
+            dest_node_id = self.task_mapping.loc[self.task_mapping["task"] == d].iloc[0]["node"]
 
             src_node = self.ecc.nodes[src_node_id]
             dest_node = self.ecc.nodes[dest_node_id]
 
-            src_task = self.task_graph.tasks[r]
-            dest_task = self.task_graph.tasks[s]
+            src_task = self.task_graph.tasks[s]
+            dest_task = self.task_graph.tasks[d]
 
-            edge = self.task_graph.edges[(r, s)]
+            edge = self.task_graph.edges[(s, d)]
 
-            links_mapping_df.loc[len(links_mapping_df)] = [src_node_id, dest_node_id, r, s]
+            links_mapping_df.loc[len(links_mapping_df)] = [src_node_id, dest_node_id, s, 0, d, 0]
             edge_mapping_output_df.loc[len(edge_mapping_output_df)] = [src_node_id, src_node.layer,
                                                                        dest_node_id, dest_node.layer,
-                                                                       r, src_task.name, src_task.type,
-                                                                       s, dest_task.name, dest_task.type]
+                                                                       s, src_task.name, src_task.type, 0,
+                                                                       d, dest_task.name, dest_task.type, 0]
 
             if src_node_id != dest_node_id:
                 task_communication_energy_consumption = self.ecc.get_comm_energy(src_node_id, dest_node_id, edge.weight)
@@ -490,26 +572,33 @@ class StrictSAST(Optimizer):
             "time": [opt_time],
             "status": [status.value],
             "objective_value": [0.0],
-            "deadline": [self.deadline]
+            "deadline": [self.deadline],
+            "method": [method],
+            "method_type": [method_type],
+            "preserve_mapping_level": [preserve_mapping_level],
         })
 
         task_mapping_output_df.sort_values(by=["task"], inplace=True)
         mapping_df.sort_values(by=["task"], inplace=True)
 
-        return {
-            "status": status,
-            "mapping_df": mapping_df,
-            "links_mapping_df": links_mapping_df,
-            "nodes_energy_df": node_energy_consumption,
-            "overall_energy_df": overall_energy_consumption,
-            "task_mapping_output_df": task_mapping_output_df,
-            "edge_mapping_output_df": edge_mapping_output_df,
-            "node_status_df": active_nodes_df,
-            "opt_time_df": time_df,
-            "workload_slack": self.workload_slack,
-            "outgoing_channel_slack": self.outgoing_channel_slack,
-            "incoming_channel_slack": self.incoming_channel_slack,
-            "task_mapping": self.task_mapping,
-            "active_nodes": self.active_nodes,
-            "deadline": self.deadline
-        }
+        result = self.get_system_info()
+        result.update(
+            {
+                "status": status,
+                "mapping_df": mapping_df,
+                "links_mapping_df": links_mapping_df,
+                "nodes_energy_df": node_energy_consumption,
+                "overall_energy_df": overall_energy_consumption,
+                "task_mapping_output_df": task_mapping_output_df,
+                "edge_mapping_output_df": edge_mapping_output_df,
+                "node_status_df": active_nodes_df,
+                "opt_time_df": time_df,
+                "workload_slack": self.workload_slack,
+                "outgoing_channel_slack": self.outgoing_channel_slack,
+                "incoming_channel_slack": self.incoming_channel_slack,
+                "task_mapping": self.task_mapping,
+                "active_nodes": self.active_nodes,
+                "deadline": self.deadline
+            }
+        )
+        return result
