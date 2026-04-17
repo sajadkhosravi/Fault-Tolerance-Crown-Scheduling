@@ -5,6 +5,7 @@ from src.component.tasks.edge import Edge
 class TaskGraph:
 
     def __init__(self, task_graph=None):
+        self.backup = 0
         if task_graph is None:
             self.num_tasks = 0
             self.tasks = []

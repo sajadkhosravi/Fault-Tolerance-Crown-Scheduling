@@ -1,5 +1,5 @@
 from src.optimizer.optimizer import Optimizer
-from src.optimizer.optimizerStatus import Status as OPT_STATUS
+from src.optimizer.optimizer_enums import Status as OPT_STATUS
 from queue import Queue
 import pandas as pd
 import time

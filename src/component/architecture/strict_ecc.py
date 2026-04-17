@@ -1,4 +1,5 @@
 from src.component.architecture.node import Node
+from src.component.architecture.node_status import Status as NodeStatus
 
 
 class StrictECC:
@@ -8,15 +9,7 @@ class StrictECC:
         self.layers = resources["layers"]
         self.nodes_layers_mapping = {layer: [] for layer in self.layers}
         self.nodes_spec = resources["computation_resources"]
-
-        # n_id = 0
-        # for node_layer in resources["nodes"]:
-        #     self.nodes_layers_mapping[node_layer] = []
-        #     for i in range(resources["nodes"][node_layer]):
-        #         self.nodes.append(Node(n_id, node_layer + str(i), node_layer, self.layers.index(node_layer),
-        #                                resources["computation_resources"][node_layer]))
-        #         self.nodes_layers_mapping[node_layer].append(n_id)
-        #         n_id += 1
+        self.buddy_nodes = []
         # =================================================
 
         # ------------ Load communication links information ------------
@@ -58,6 +51,17 @@ class StrictECC:
             dest_id = self.nodes_layers_mapping[layer_identifiers[dest[0]]][int(dest[1:])]
             self.network_links.append((src_id, dest_id))
 
+    def add_buddy_nodes(self, buddy_nodes):
+        layer_identifiers = {
+            "D": "DEVICE",
+            "E": "EDGE",
+            "C": "CLOUD"
+        }
+        for buddy1, buddy2 in buddy_nodes:
+            node_id_1 = self.get_node_id(layer_identifiers[buddy1[0]], int(buddy1[1:]))
+            node_id_2 = self.get_node_id(layer_identifiers[buddy2[0]], int(buddy2[1:]))
+            self.buddy_nodes.append((node_id_1, node_id_2))
+
     def add_node(self, layer, node):
         node.id = len(self.nodes)
         node.layer = layer
@@ -73,8 +77,7 @@ class StrictECC:
         self.network_links.append((src_node, dest_node))
 
     def get_num_nodes(self):
-        active_nodes = [node for node in self.nodes if node.status == "ACTIVE"]
-        return len(active_nodes)
+        return len(self.nodes)
 
     def get_node_ids_by_layer(self, layer):
         return self.nodes_layers_mapping[layer]
@@ -150,5 +153,12 @@ class StrictECC:
     def get_core_info(self):
         frequency_levels = []
         for node in self.nodes:
-            frequency_levels.append((node.id, len(node.frequencies), node.cores))
+            frequency_levels.append((node.id, len(node.frequencies), node.cores, node.status.value))
         return frequency_levels
+
+    def get_nodes_by_status(self, status):
+        return [node.id for node in self.nodes if node.status == status]
+    
+    def reset_nodes_status(self):
+        for node in self.nodes:
+            node.status = NodeStatus.ON
