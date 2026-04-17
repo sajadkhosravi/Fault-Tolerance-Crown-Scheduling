@@ -306,9 +306,7 @@ class StrictSAST(Optimizer):
         for mapping_candidate_in_layer in mapping_candidates:
             for candidate in mapping_candidate_in_layer:
                 candidate_layer_idx = self.ecc.nodes[candidate].layer_idx
-                if only_edge and candidate_layer_idx == 0:
-                    continue
-                if candidate in self.failed_nodes:
+                if (only_edge and candidate_layer_idx == 0) or (candidate in self.failed_nodes):
                     continue
                 for i in range(len(pred_nodes)):
                     if candidate == pred_nodes[i]:
