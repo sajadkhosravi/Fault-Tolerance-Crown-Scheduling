@@ -1,9 +1,9 @@
-from src.optimizer.sast.iterative_failure.if_strict_heuristic import StrictSAST
+from src.optimizer.sast.primary_backup_one_step.os_strict_heuristic import OneStepStrictSAST
 from src.optimizer.optimizer_enums import Method
 
 CLOUD_ID = 0
 
-class RelaxedSAST(StrictSAST):
+class OneStepRelaxedSAST(OneStepStrictSAST):
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
         super().__init__(task_graph, ecc, timeout, result_path, is_first_step, method_type)
 

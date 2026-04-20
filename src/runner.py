@@ -6,6 +6,10 @@ from src.optimizer.ilp.iterative_failure.if_relaxed_optimizer import RelaxedOpti
 from src.optimizer.ilp.iterative_failure.if_strict_optimizer import StrictOptimizer
 from src.optimizer.sast.iterative_failure.if_relaxed_heuristic import RelaxedSAST
 from src.optimizer.sast.iterative_failure.if_strict_heuristic import StrictSAST
+from src.optimizer.sast.primary_backup_one_step.os_strict_heuristic import OneStepStrictSAST
+from src.optimizer.sast.primary_backup_one_step.os_relaxed_heuristic import OneStepRelaxedSAST
+from src.optimizer.sast.primary_backup_two_steps.ts_strict_heuristic import TwoStepsStrictSAST
+from src.optimizer.sast.primary_backup_two_steps.ts_relaxed_heuristic import TwoStepsRelaxedSAST
 from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoStepsStrictOptimizer
 from src.optimizer.ilp.primary_backup_two_steps.ts_relaxed_optimizer import TwoStepsRelaxedOptimizer
 from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneStepStrictOptimizer
@@ -100,7 +104,11 @@ class Runner:
                     "PRIMARY_BACKUP_BUDDY_NODE_DEADLINE": BuddyNodeStrictOptimizer,
                     "PRIMARY_BACKUP_BUDDY_NODE_CORE": BuddyNodeStrictOptimizer,
                 },
-                "SAST": {"ITERATIVE_FAILURE": StrictSAST},
+                "SAST": {
+                    "ITERATIVE_FAILURE": StrictSAST,
+                    "PRIMARY_BACKUP_TWO_STEPS": TwoStepsStrictSAST,
+                    "PRIMARY_BACKUP_ONE_STEP": OneStepStrictSAST,
+                },
             },
             "RELAXED": {
                 "ILP": {
@@ -110,7 +118,11 @@ class Runner:
                     "PRIMARY_BACKUP_BUDDY_NODE_DEADLINE": BuddyNodeRelaxedOptimizer,
                     "PRIMARY_BACKUP_BUDDY_NODE_CORE": BuddyNodeRelaxedOptimizer,
                 },
-                "SAST": {"ITERATIVE_FAILURE": RelaxedSAST},
+                "SAST": {
+                    "ITERATIVE_FAILURE": RelaxedSAST,
+                    "PRIMARY_BACKUP_TWO_STEPS": TwoStepsRelaxedSAST,
+                    "PRIMARY_BACKUP_ONE_STEP": OneStepRelaxedSAST,
+                },
             },
         }
         return optimizers[self.env][method][method_type]
