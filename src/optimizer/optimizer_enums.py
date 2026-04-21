@@ -38,3 +38,8 @@ class TaskStatus(Enum):
     ACTIVE = "ACTIVE"
     DEACTIVATED = "DEACTIVATED"
     FAILED = "FAILED"
+
+class RandomTaskGraphSize(Enum):
+    SMALL = "SMALL"
+    MEDIUM = "MEDIUM"
+    LARGE = "LARGE"

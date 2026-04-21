@@ -23,6 +23,7 @@ class StrictSAST(Optimizer):
         self.task_mapping = pd.DataFrame(columns=["task", "replica", "node", "core_group", "frequency", "is_mapped", "instance"])
         self.last_round_mapped_tasks = []
 
+
     def get_node_available_outgoing_links_volume(self, node, dest_layer_idx):
         return self.outgoing_channel_slack[node][dest_layer_idx]
 

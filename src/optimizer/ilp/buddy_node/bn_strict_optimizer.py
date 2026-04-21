@@ -36,8 +36,11 @@ class BuddyNodeStrictOptimizer(Optimizer):
         self.sets_I = [range(1, node.num_core_groups + 1)
                        for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
-        backup_replicas = 2  # It's only support two replicas
-        self.set_R = [backup_replicas for _ in range(
+        if self.is_first_step:
+            self.replicas = 2  # It's only support two replicas
+        else:
+            self.replicas = 1
+        self.set_R = [self.replicas for _ in range(
             0, self.task_graph.num_tasks)]
         self.sets_K = [range(0, len(node.frequencies))
                        for node in self.ecc.nodes]
@@ -106,6 +109,8 @@ class BuddyNodeStrictOptimizer(Optimizer):
             if int(row["solution_value"]) == 1:
                 if int(row["node"]) in failed_nodes:
                     continue
+                if int(row["replica"]) != 0:
+                    continue
                 self.previous_node_mapping[(int(row["task"]), int(row["replica"]))] = (
                     int(row["node"])
                 )
@@ -166,10 +171,9 @@ class BuddyNodeStrictOptimizer(Optimizer):
         for y_val_df_row in y_val_df.iterrows():
             row = y_val_df_row[1]
             if int(row["solution_value"]) == 1:
-                if (
-                        int(row["link_source"]) in failed_nodes
-                        or int(row["link_target"]) in failed_nodes
-                ):
+                if int(row["link_source"]) in failed_nodes or int(row["link_target"]) in failed_nodes:
+                    continue
+                if int(row["edge_source_replica"]) != 0 or int(row["edge_target_replica"]) != 0:
                     continue
 
                 self.y_vars[

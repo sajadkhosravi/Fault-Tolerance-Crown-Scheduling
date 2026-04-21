@@ -25,6 +25,8 @@ class Optimizer:
 
         self.deadline = 0.0
 
+        self.replicas = 1
+
     def initialize_variables(self):
         pass
 
@@ -83,8 +85,8 @@ class Optimizer:
     def check_required_constraint(self):
         for u, v in self.ecc.network_links:
             for s, d in self.task_graph.edges:
-                for r in range(0,self.task_graph.backup + 1):
-                    for rdash in range(0,self.task_graph.backup + 1):
+                for r in range(0, self.replicas):
+                    for rdash in range(0, self.replicas):
                         var0 = self.y_vars[u, v, s, r, d, rdash].X
                         var1 = 0
                         var2 = 0

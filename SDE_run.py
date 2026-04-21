@@ -27,7 +27,6 @@ from src.optimizer.optimizer_enums import Algorithm, EnvironmentSize, Environmen
 from src.runner import Runner
 
 import time
-import sys
 import argparse
 import logging
 

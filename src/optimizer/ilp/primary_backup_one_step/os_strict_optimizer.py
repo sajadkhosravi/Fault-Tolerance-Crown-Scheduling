@@ -33,8 +33,8 @@ class OneStepStrictOptimizer(Optimizer):
         self.sets_I = [range(1, node.num_core_groups + 1)
                        for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
-        backup_replicas = self.task_graph.backup + 1
-        self.set_R = [backup_replicas for _ in range(
+        self.replicas = self.task_graph.backup + 1
+        self.set_R = [self.replicas for _ in range(
             0, self.task_graph.num_tasks)]
         self.sets_K = [range(0, len(node.frequencies))
                        for node in self.ecc.nodes]

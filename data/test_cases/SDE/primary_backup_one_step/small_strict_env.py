@@ -28,7 +28,7 @@ class SDETestCase(TestCase):
             "nodes": {
                 "CLOUD": {"count": 1, "type": "ADD"},
                 "EDGE": {"count": 2, "type": "ADD"},
-                "DEVICE": {"count": 8, "type": "ADD"},
+                "DEVICE": {"count": 4, "type": "ADD"},
             },
             "links": [
                 # EDGE -> CLOUD
@@ -39,18 +39,10 @@ class SDETestCase(TestCase):
                 ("D1", "E0"),
                 ("D2", "E0"),
                 ("D3", "E0"),
-                ("D4", "E0"),
-                ("D5", "E0"),
-                ("D6", "E0"),
-                ("D7", "E0"),
                 ("D0", "E1"),
                 ("D1", "E1"),
                 ("D2", "E1"),
                 ("D3", "E1"),
-                ("D4", "E1"),
-                ("D5", "E1"),
-                ("D6", "E1"),
-                ("D7", "E1"),
             ],
         }
 
@@ -61,7 +53,7 @@ class SDETestCase(TestCase):
                 "task_graph": [
                     {
                         "path": self.data_path + "hautalatg_1_SDE_4_cameras.graphml",
-                        "instances": 2,
+                        "instances": 1,
                     },
                 ],
             }

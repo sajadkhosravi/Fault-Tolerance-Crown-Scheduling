@@ -129,7 +129,7 @@ class Runner:
 
     def run(self, run_conf, preset_deadline=0.0):
         run_config = self.extract_run_config(run_conf)
-        steps = run_config["steps"]
+        steps = run_config["steps"] if "steps" in run_config else []
         method = run_config["method"]
         method_type = run_config["method_type"]
         preserve_mapping_level = run_config["preserve_mapping_level"]

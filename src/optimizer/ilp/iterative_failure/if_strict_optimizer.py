@@ -15,6 +15,7 @@ class StrictOptimizer(Optimizer):
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.ITERATIVE_FAILURE):
         super().__init__(task_graph, ecc)
         self.method_type = method_type
+        self.replicas = self.task_graph.backup + 1
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
         self.opt_model.setParam("TimeLimit", timeout)
