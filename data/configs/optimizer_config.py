@@ -3,7 +3,7 @@ CONFIG = {
     "deadline_coeff": {
         "LOOSE": 2,
         "MODERATE": 1,
-        "TIGHT": 0.15
+        "TIGHT": 0.5
     },
     "env": {
         "communication_resources": {
