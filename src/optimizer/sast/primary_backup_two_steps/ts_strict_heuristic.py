@@ -351,8 +351,7 @@ class TwoStepsStrictSAST(Optimizer):
 
         while not q.empty():
             current_task_id = q.get()
-            # if current_task_id in self.last_round_mapped_tasks:
-            #     continue
+
             are_all_replicas_mapped = False
             while not are_all_replicas_mapped:
                 if not self.is_mapped(current_task_id):

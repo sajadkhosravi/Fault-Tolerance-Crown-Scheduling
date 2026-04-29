@@ -332,38 +332,38 @@ class StrictSAST(Optimizer):
 
         while not q.empty():
             current_task_id = q.get()
-            if current_task_id in self.last_round_mapped_tasks:
-                continue
-            if not self.is_mapped(current_task_id):
-                predecessors_mapping_info = self.get_predecessor_tasks_mapping_info(current_task_id)
-                predecessors_mapped_nodes = predecessors_mapping_info["node"].tolist()
-                predecessors_mapped_tasks = predecessors_mapping_info["task"].tolist()
 
-                mapping_candidate_nodes = self.ecc.get_connected_nodes(predecessors_mapped_nodes)
-                feasible_candidates = self.remove_infeasible_candidates(current_task_id, mapping_candidate_nodes,
-                                                                        predecessors_mapped_nodes,
-                                                                        predecessors_mapped_tasks)
-                mapping_candidate_nodes = self.get_sorted_mapping_candidate_by_energy_and_workload(feasible_candidates,
-                                                                                                   predecessors_mapped_nodes,
-                                                                                                   predecessors_mapped_tasks,
-                                                                                                   current_task_id)
-                is_assigned = False
-                current_task = self.task_graph.tasks[current_task_id]
-                for n_id in mapping_candidate_nodes:
-                    node = self.ecc.nodes[n_id]
-                    core_groups = self.get_core_groups_sorted(node, current_task.max_width)
-                    for i in core_groups:
-                        if self.assign(node, i, current_task, predecessors_mapping_info, len(node.frequencies) - 1):
-                            self.task_mapping.loc[len(self.task_mapping)] = [current_task_id, 0, n_id, i,
-                                                                             len(node.frequencies) - 1, True,
-                                                                             current_task.instance]
-                            self.active_nodes[n_id] = 1
-                            is_assigned = True
+            if current_task_id not in self.last_round_mapped_tasks:
+                if not self.is_mapped(current_task_id):
+                    predecessors_mapping_info = self.get_predecessor_tasks_mapping_info(current_task_id)
+                    predecessors_mapped_nodes = predecessors_mapping_info["node"].tolist()
+                    predecessors_mapped_tasks = predecessors_mapping_info["task"].tolist()
+
+                    mapping_candidate_nodes = self.ecc.get_connected_nodes(predecessors_mapped_nodes)
+                    feasible_candidates = self.remove_infeasible_candidates(current_task_id, mapping_candidate_nodes,
+                                                                            predecessors_mapped_nodes,
+                                                                            predecessors_mapped_tasks)
+                    mapping_candidate_nodes = self.get_sorted_mapping_candidate_by_energy_and_workload(feasible_candidates,
+                                                                                                       predecessors_mapped_nodes,
+                                                                                                       predecessors_mapped_tasks,
+                                                                                                       current_task_id)
+                    is_assigned = False
+                    current_task = self.task_graph.tasks[current_task_id]
+                    for n_id in mapping_candidate_nodes:
+                        node = self.ecc.nodes[n_id]
+                        core_groups = self.get_core_groups_sorted(node, current_task.max_width)
+                        for i in core_groups:
+                            if self.assign(node, i, current_task, predecessors_mapping_info, len(node.frequencies) - 1):
+                                self.task_mapping.loc[len(self.task_mapping)] = [current_task_id, 0, n_id, i,
+                                                                                 len(node.frequencies) - 1, True,
+                                                                                 current_task.instance]
+                                self.active_nodes[n_id] = 1
+                                is_assigned = True
+                                break
+                        if is_assigned:
                             break
-                    if is_assigned:
-                        break
-                if not is_assigned:
-                    return False
+                    if not is_assigned:
+                        return False
 
             successor_tasks = self.task_graph.get_successor_tasks(current_task_id)
             for suc_tasks in successor_tasks:

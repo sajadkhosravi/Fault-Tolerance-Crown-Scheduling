@@ -95,75 +95,7 @@ class OneStepStrictSAST(Optimizer):
                 self.workload_slack[u] = workload_time_array
 
     def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
-        num_nodes = self.ecc.get_num_nodes()
-        self.preserve_mapping_level = preserve_mapping_level
-
-        if "workload_slack" in last_round_results:
-            for u in range(num_nodes):
-                if u < len(last_round_results["workload_slack"]):
-                    if u not in self.failed_nodes:
-                        self.incoming_channel_slack[u][0] = last_round_results["incoming_channel_slack"][u][0]
-                        self.incoming_channel_slack[u][1] = last_round_results["incoming_channel_slack"][u][1]
-                        self.incoming_channel_slack[u][2] = last_round_results["incoming_channel_slack"][u][2]
-
-                        self.outgoing_channel_slack[u][0] = last_round_results["outgoing_channel_slack"][u][0]
-                        self.outgoing_channel_slack[u][1] = last_round_results["outgoing_channel_slack"][u][1]
-                        self.outgoing_channel_slack[u][2] = last_round_results["outgoing_channel_slack"][u][2]
-
-                        self.active_nodes[u] = last_round_results["active_nodes"][u]
-
-            for i in range(len(last_round_results["task_mapping"])):
-                row = last_round_results["task_mapping"].iloc[i]
-                t_id = row["task"]
-                node = row["node"]
-                core_group = row["core_group"]
-                frequency = row["frequency"]
-                core_groups = self.get_core_groups_sorted(self.ecc.nodes[node], self.task_graph.tasks[t_id].max_width)
-                largest_core_group = core_groups[0]
-                highest_frequency = len(self.ecc.nodes[node].frequencies) - 1
-
-                if node not in self.failed_nodes:
-                    if preserve_mapping_level == PreserveMappingLevel.NODE:
-                        self.task_mapping.loc[len(self.task_mapping)] = [t_id, 0, node, largest_core_group,
-                                                                         highest_frequency, row["is_mapped"],
-                                                                         row["instance"]]
-                        self.workload_slack[node][largest_core_group - 1] = self.workload_slack[node][
-                                                                                largest_core_group - 1] - \
-                                                                            self.ecc.nodes[node].get_task_runtime(
-                                                                                largest_core_group,
-                                                                                self.task_graph.tasks[t_id].workload,
-                                                                                self.task_graph.tasks[t_id].max_width,
-                                                                                self.task_graph.tasks[t_id].type,
-                                                                                highest_frequency)
-
-                    elif preserve_mapping_level == PreserveMappingLevel.CORE:
-                        self.task_mapping.loc[len(self.task_mapping)] = [t_id, 0, node, core_group, highest_frequency,
-                                                                         row["is_mapped"], row["instance"]]
-                        self.workload_slack[node][core_group - 1] = self.workload_slack[node][core_group - 1] - \
-                                                                    self.ecc.nodes[node].get_task_runtime(core_group,
-                                                                                                          self.task_graph.tasks[
-                                                                                                              t_id].workload,
-                                                                                                          self.task_graph.tasks[
-                                                                                                              t_id].max_width,
-                                                                                                          self.task_graph.tasks[
-                                                                                                              t_id].type,
-                                                                                                          highest_frequency)
-
-                    elif preserve_mapping_level == PreserveMappingLevel.DVFS:
-                        self.task_mapping.loc[len(self.task_mapping)] = [t_id, 0, node, core_group, frequency,
-                                                                         row["is_mapped"], row["instance"]]
-                        self.workload_slack[node][core_group - 1] = self.workload_slack[node][core_group - 1] - \
-                                                                    self.ecc.nodes[node].get_task_runtime(core_group,
-                                                                                                          self.task_graph.tasks[
-                                                                                                              t_id].workload,
-                                                                                                          self.task_graph.tasks[
-                                                                                                              t_id].max_width,
-                                                                                                          self.task_graph.tasks[
-                                                                                                              t_id].type,
-                                                                                                          frequency)
-
-                    if preserve_mapping_level != PreserveMappingLevel.DISABLED:
-                        self.last_round_mapped_tasks.append(t_id)
+        pass
 
     def is_assignable(self, node, core_group, task, predecessors_info, required_time, outgoing_channel_slack,
                       incoming_channel_slack, workload_slack):
