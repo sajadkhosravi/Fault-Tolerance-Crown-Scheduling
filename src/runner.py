@@ -10,6 +10,8 @@ from src.optimizer.sast.primary_backup_one_step.os_strict_heuristic import OneSt
 from src.optimizer.sast.primary_backup_one_step.os_relaxed_heuristic import OneStepRelaxedSAST
 from src.optimizer.sast.primary_backup_two_steps.ts_strict_heuristic import TwoStepsStrictSAST
 from src.optimizer.sast.primary_backup_two_steps.ts_relaxed_heuristic import TwoStepsRelaxedSAST
+from src.optimizer.sast.buddy_node.bn_strict_heuristic import BuddyNodeStrictSAST
+from src.optimizer.sast.buddy_node.bn_relaxed_heuristic import BuddyNodeRelaxedSAST
 from src.optimizer.ilp.primary_backup_two_steps.ts_strict_optimizer import TwoStepsStrictOptimizer
 from src.optimizer.ilp.primary_backup_two_steps.ts_relaxed_optimizer import TwoStepsRelaxedOptimizer
 from src.optimizer.ilp.primary_backup_one_step.os_strict_optimizer import OneStepStrictOptimizer
@@ -108,6 +110,8 @@ class Runner:
                     "ITERATIVE_FAILURE": StrictSAST,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsStrictSAST,
                     "PRIMARY_BACKUP_ONE_STEP": OneStepStrictSAST,
+                    "PRIMARY_BACKUP_BUDDY_NODE_DEADLINE": BuddyNodeStrictSAST,
+                    "PRIMARY_BACKUP_BUDDY_NODE_CORE": BuddyNodeStrictSAST,
                 },
             },
             "RELAXED": {
@@ -122,6 +126,8 @@ class Runner:
                     "ITERATIVE_FAILURE": RelaxedSAST,
                     "PRIMARY_BACKUP_TWO_STEPS": TwoStepsRelaxedSAST,
                     "PRIMARY_BACKUP_ONE_STEP": OneStepRelaxedSAST,
+                    "PRIMARY_BACKUP_BUDDY_NODE_DEADLINE": BuddyNodeRelaxedSAST,
+                    "PRIMARY_BACKUP_BUDDY_NODE_CORE": BuddyNodeRelaxedSAST,
                 },
             },
         }
