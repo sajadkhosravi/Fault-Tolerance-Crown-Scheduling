@@ -153,7 +153,8 @@ class StrictECC:
     def get_core_info(self):
         frequency_levels = []
         for node in self.nodes:
-            frequency_levels.append((node.id, len(node.frequencies), node.cores, node.status.value))
+            crown_layers = ",".join(str(layer)for layer in node.crown_layers)
+            frequency_levels.append((node.id, len(node.frequencies), node.cores, node.status.value, crown_layers))
         return frequency_levels
 
     def get_nodes_by_status(self, status):

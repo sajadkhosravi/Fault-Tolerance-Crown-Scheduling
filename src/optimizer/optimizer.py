@@ -33,16 +33,6 @@ class Optimizer:
     def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
         pass
 
-    # Returns width of group
-    def get_group_width(self, group, procs):
-        return procs / 2 ** math.floor(math.log(group, 2))
-
-    def get_groups_with_specific_width(self, width, procs):
-        if width > procs:
-            return [1]
-        pwr = math.floor(math.log(procs / width, 2))
-        return [i for i in range(2 ** pwr, 2 ** (pwr + 1))]
-
     def set_deadline(self, coeff, symmetric_level=1, preset_deadline=0.0):
         if preset_deadline != 0:
             # Keep deadline same as other rounds.
@@ -113,7 +103,7 @@ class Optimizer:
         )
         core_info_list = self.ecc.get_core_info()
         nodes_df = pd.DataFrame(
-            core_info_list, columns=["node", "frequencies", "cores", "status"]
+            core_info_list, columns=["node", "frequencies", "cores", "status", "crown_layers"]
         )
         return {
             "edges_df": edges_df,

@@ -20,20 +20,29 @@ class Node:
         self.powers = spec["powers"]
         self.execution_time_multipliers = spec["execution_time_multipliers"]
         self.frequencies = spec["frequencies"]
+        self.crown_layers = spec["crown_layers"]
+        self.dvfs_islands = spec["dvfs_islands"]
 
-        self.num_core_groups = 2 * self.cores - 1
+        self.num_core_groups = 0
+        for crown_layer in self.crown_layers:
+            self.num_core_groups += crown_layer
 
     def get_base_power(self):
         return self.powers["BASE"][0]
 
     def get_groups(self, proc):
-        groups = []
-        group = self.cores + proc - 1
-        while group > 0:
-            groups.append(group)
-            group = group // 2
-        groups.reverse()
-        return groups
+        p_id = proc - 1
+        result = []
+        larger_groups = 0
+
+        for group_count in self.crown_layers:
+            width = self.cores // group_count
+            group_index = p_id // width
+            group_id = larger_groups + group_index + 1
+            result.append(group_id)
+            larger_groups += group_count
+
+        return result
 
     # Computation of parallel efficiency as for Sanders Speck scheduler
     def par_eff(self, max_width, procs_alloc):
@@ -45,7 +54,12 @@ class Node:
         return 0.000001
 
     def get_group_width(self, group):
-        return self.cores / 2 ** math.floor(math.log(group, 2))
+        larger_groups = 0
+        for layer_index, group_count in enumerate(self.crown_layers):
+            larger_groups += group_count
+            if group <= larger_groups:
+                return self.cores // group_count
+        return -1
 
     def get_task_runtime(self, group, workload, max_width, task_type, freq_lvl):
         freq = self.frequencies[freq_lvl]
@@ -60,31 +74,73 @@ class Node:
     def get_groups_with_specific_width(self, width):
         if width > self.cores:
             return [1]
-        pwr = math.floor(math.log(self.cores / width, 2))
-        return [i for i in range(2 ** pwr, 2 ** (pwr + 1))]
+        larger_groups = 0
+        for group_count in self.crown_layers:
+            layer_width = self.cores // group_count
+            if layer_width == width:
+                return list(range(larger_groups + 1, larger_groups + group_count + 1))
+            larger_groups += group_count
+        return []
+
+    def get_core_group_layer_and_position (self, core_group):
+        larger_groups = 0
+        target_layer = -1
+        position_in_layer = -1
+        for layer_index, group_count in enumerate(self.crown_layers):
+            larger_groups += group_count
+            if core_group <= larger_groups:
+                target_layer = layer_index
+                position_in_layer = core_group - (larger_groups - group_count) - 1
+                break
+        return target_layer, position_in_layer
 
     def get_parent_core_groups(self, core_group):
-        core_groups = []
-        while core_group > 1:
-            res = core_group // 2
-            core_groups.append(res)
-            core_group = res
+        target_layer, position_in_layer = self.get_core_group_layer_and_position(core_group)
 
-        return core_groups
+        if target_layer == 0:
+            return []
+
+        width = self.cores // self.crown_layers[target_layer]
+        first_core = position_in_layer * width
+
+        parents = []
+        larger_groups = 0
+        for layer_index in range(target_layer):
+            group_count = self.crown_layers[layer_index]
+            layer_width = self.cores // group_count
+            group_index = first_core // layer_width
+            parent_id = larger_groups + group_index + 1
+            parents.append(parent_id)
+            larger_groups += group_count
+
+        return parents
+
+
 
     def get_child_core_groups(self, core_group):
-        core_groups = []
-        candidate = [core_group]
-        while len(candidate) > 0:
-            group_id = candidate.pop(0)
-            if group_id * 2 < self.num_core_groups:
-                res = group_id * 2
-                core_groups.append(res)
-                core_groups.append(res + 1)
-                candidate.append(res)
-                candidate.append(res + 1)
+        target_layer, position_in_layer = self.get_core_group_layer_and_position(core_group)
 
-        return core_groups
+        if target_layer == len(self.crown_layers) - 1:
+            return []
+
+        width = self.cores // self.crown_layers[target_layer]
+        first_core = position_in_layer * width
+        last_core = first_core + width - 1
+
+        children = []
+        larger_groups = 0
+        for layer_index in range(len(self.crown_layers)):
+            group_count = self.crown_layers[layer_index]
+            layer_width = self.cores // group_count
+            larger_groups += group_count
+            if layer_index <= target_layer:
+                continue
+            first_child_index = first_core // layer_width
+            last_child_index = last_core // layer_width
+            for group_index in range(first_child_index, last_child_index + 1):
+                children.append(larger_groups - group_count + group_index + 1)
+
+        return children
 
     def get_required_energy_on_different_groups_and_frequencies(self, task):
         required_energy = {}
