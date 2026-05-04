@@ -2,12 +2,12 @@ from data.test_cases.test_case import TestCase
 
 
 class RDTestCase(TestCase):
-    def __init__(self, deadline, method, method_type, backup, timestamp, preserve_mapping_level, tg_size, tg_instance_id):
+    def __init__(self, deadline, method, method_type, backup, timestamp, preserve_mapping_level, tg_type, tg_size, tg_instance_id):
         id = "rd_large_env_two_steps"
-        data_path = "./data/workflows/RandomDAGs/{GRAPH_SIZE}/".format(GRAPH_SIZE=tg_size)
+        data_path = "./data/workflows/{GRAPH_TYPE}/{GRAPH_SIZE}/".format(GRAPH_TYPE=tg_type, GRAPH_SIZE=tg_size)
         env_type = "STRICT"
         size = "LARGE"
-        output_dir = "./output/RandomDAGs/{GRAPH_SIZE}/{DEADLINE}/{SIZE}/{ENV_TYPE}_{METHOD}/{METHOD_TYPE}/{TIME}/graph_{G_ID}/"
+        output_dir = "./output/{GRAPH_TYPE}/{GRAPH_SIZE}/{DEADLINE}/{SIZE}/{ENV_TYPE}_{METHOD}/{METHOD_TYPE}/{TIME}/graph_{G_ID}/"
         super().__init__(
             id,
             data_path,
@@ -21,6 +21,7 @@ class RDTestCase(TestCase):
             timestamp,
             preserve_mapping_level
         )
+        self.graph_type = tg_type
         self.graph_size = tg_size
         self.graph_instance_id = tg_instance_id
 
@@ -36,6 +37,7 @@ class RDTestCase(TestCase):
                 DEADLINE=self.deadline,
                 METHOD=self.method,
                 TIME=self.time,
+                GRAPH_TYPE=self.graph_type,
                 GRAPH_SIZE=self.graph_size,
                 G_ID=self.graph_instance_id
             ),
@@ -148,7 +150,7 @@ class RDTestCase(TestCase):
                 "task_graph": [
                     {
                         "path": self.data_path + "{GRAPH_SIZE}_graph_{G_ID}.graphml".format(G_ID=self.graph_instance_id, GRAPH_SIZE=self.graph_size),
-                        "instances": 18,
+                        "instances": 1 if self.graph_type == "random" else 18,
                     },
                 ],
             },

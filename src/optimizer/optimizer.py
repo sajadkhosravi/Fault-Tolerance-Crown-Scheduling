@@ -103,7 +103,7 @@ class Optimizer:
         )
         core_info_list = self.ecc.get_core_info()
         nodes_df = pd.DataFrame(
-            core_info_list, columns=["node", "frequencies", "cores", "status", "crown_layers"]
+            core_info_list, columns=["node", "frequencies", "cores", "status", "crown_layers", "dvfs_islands"]
         )
         return {
             "edges_df": edges_df,

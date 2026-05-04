@@ -403,10 +403,49 @@ class OneStepStrictOptimizer(Optimizer):
                             ),
                         )
 
+    def set_hardware_constraints(self):
+        self.f_vars = {
+            (u, i, k): self.opt_model.addVar(
+                vtype=grb.GRB.BINARY, name="f_{0}_{1}_{2}".format(u, i, k)
+            )
+            for u in self.set_U
+            for i in self.sets_I[u]
+            for k in self.sets_K[u]
+        }
+        for u in self.set_U:
+            node = self.ecc.nodes[u]
+            group_islands = node.groups_with_same_dvfs_island()
+            for island_id in range(len(group_islands)):
+                group_island = group_islands[island_id]
+                if len(group_island) > 1:
+                    for i in group_island:
+                        for k in self.sets_K[u]:
+                            self.opt_model.addConstr(
+                                grb.quicksum(
+                                    self.x_vars[j, r, u, idash, kdash] / (len(self.set_J) * self.set_R[j])
+                                    for j in self.set_J
+                                    for r in range(self.set_R[j])
+                                    for idash in group_island
+                                    for kdash in self.sets_K[u]
+                                    if kdash != k
+                                ) <=
+                                self.f_vars[u, i, k],
+                                name="constraint_islands_not_selected_dvfs_{0}_{1}_{2}".format(u, i, k),
+                            )
+                            self.opt_model.addConstr(
+                                grb.quicksum(
+                                    self.f_vars[u, i, kdash]
+                                    for kdash in self.sets_K[u]
+                                ) <=
+                                len(self.sets_K[u]) - 1,
+                                name="constraint_select_same_dvfs_for_an_island_{0}_{1}".format(u, i),
+                            )
+
     def set_constraints(self):
         self.set_src_sink_constraints()
         self.set_task_mapping_constraints()
         self.set_network_constraints()
+        self.set_hardware_constraints()
 
     def get_objective_function(self):
         # Objective function: energy

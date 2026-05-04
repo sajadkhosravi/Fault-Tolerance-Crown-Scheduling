@@ -60,13 +60,13 @@ def parse_arguments():
     parser.add_argument("preserve_mapping_level", default=MappingLevel.DISABLED, choices=[level.value for level in MappingLevel], help="Preserve mapping level, DEFAULT: DISABLED")
     parser.add_argument("graph_type", choices=["RANDOM", "ITG", "COT"], help="Type of random task graph")
     parser.add_argument("graph_size", choices=[size.value for size in RandomTaskGraphSize], help="Size of the random task graph")
-    parser.add_argument("instances_id_from", type=int, default=0, help="Starting index of test instances to run")
+    parser.add_argument("instances_id_from", type=int, default=1, help="Starting index of test instances to run")
     parser.add_argument("instances_id_to", type=int, default=10, help="Ending index of test instances to run")
     args = parser.parse_args()
     return validate_arguments(args)
 
 
-def load_test_case(env_type, env_size, deadline, method, method_type, backup=0, preserve_mapping_level=MappingLevel.DISABLED, task_graph_size=RandomTaskGraphSize.MEDIUM, instance_id=0):
+def load_test_case(env_type, env_size, deadline, method, method_type, backup=0, preserve_mapping_level=MappingLevel.DISABLED, graph_type="RANDOM", task_graph_size=RandomTaskGraphSize.MEDIUM, instance_id=0):
     test_cases = {
         "ITERATIVE_FAILURE": {
             "STRICT": {
@@ -130,7 +130,7 @@ def load_test_case(env_type, env_size, deadline, method, method_type, backup=0, 
         },
     }
 
-    test_case = test_cases[method_type][env_type][env_size](deadline, method, method_type, backup, int(time.time()), preserve_mapping_level, task_graph_size.value.lower(), instance_id)
+    test_case = test_cases[method_type][env_type][env_size](deadline, method, method_type, backup, int(time.time()), preserve_mapping_level, graph_type.lower(), task_graph_size.value.lower(), instance_id)
 
     return test_case
 
@@ -145,6 +145,7 @@ if __name__ == "__main__":
     method_type = args.method_type
     backup = args.backup
     preserve_mapping_level = MappingLevel(args.preserve_mapping_level)
+    graph_type = args.graph_type
     graph_size = RandomTaskGraphSize(args.graph_size)
     instances_id_from = args.instances_id_from
     instances_id_to = args.instances_id_to
@@ -152,7 +153,7 @@ if __name__ == "__main__":
     timestamp = int(time.time())
 
     for i in range(instances_id_from, instances_id_to):
-        test_case = load_test_case(env_type, env_size, deadline, method, method_type, backup, preserve_mapping_level, graph_size, i)
+        test_case = load_test_case(env_type, env_size, deadline, method, method_type, backup, preserve_mapping_level, graph_type, graph_size, i)
 
         preset_deadlines = {}
         run_config = test_case.get_run_config()

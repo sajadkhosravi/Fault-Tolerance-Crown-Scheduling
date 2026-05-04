@@ -28,7 +28,7 @@ class BuddyNodeStrictSAST(Optimizer):
             self.replicas = 2  # It's only support two replicas
         else:
             self.replicas = 1
-        self.preserve_mapping_level=PreserveMappingLevel.DISABLED
+        self.preserve_mapping_level = PreserveMappingLevel.DISABLED
 
     def get_node_available_outgoing_links_volume(self, node, dest_layer_idx):
         return self.outgoing_channel_slack[node][dest_layer_idx]
@@ -204,7 +204,71 @@ class BuddyNodeStrictSAST(Optimizer):
 
         return workload_assignment_status, channel_assignment_status
 
+    def edge_half_deadline_assign(self, node, buddy, core_group, task, predecessors_info, frequency_level):
+        temp_upload_channel_slack = self.outgoing_channel_slack.copy()
+        temp_download_channel_slack = self.incoming_channel_slack.copy()
+        temp_workload_slack = self.workload_slack[node.id].copy()
+        temp_buddy_workload_slack = self.workload_slack[buddy.id].copy()
+
+        required_time = node.get_task_runtime(core_group, task.workload, task.max_width, task.type, frequency_level)
+
+        workload_status, channel_status = self.is_assignable(node, core_group, task, predecessors_info, required_time,
+                                                             temp_upload_channel_slack, temp_download_channel_slack,
+                                                             temp_workload_slack)
+        buddy_workload_status, buddy_channel_status = self.is_assignable(buddy, core_group, task, predecessors_info,
+                                                                         required_time,
+                                                                         temp_upload_channel_slack,
+                                                                         temp_download_channel_slack,
+                                                                         temp_buddy_workload_slack)
+        if workload_status and channel_status and buddy_workload_status and buddy_channel_status:
+            self.workload_slack[node.id] = temp_workload_slack
+            self.outgoing_channel_slack = temp_upload_channel_slack
+            self.incoming_channel_slack = temp_download_channel_slack
+            self.workload_slack[buddy.id] = temp_buddy_workload_slack
+            return True
+
+        return False
+
+    def edge_half_resource_assign(self, node, buddy, core_group, task, predecessors_info, frequency_level):
+        node_reserved_core_groups = node.get_reserved_core_groups_for_buddy(is_buddy=node.id < buddy.id)
+        if core_group in node_reserved_core_groups:
+            return False
+
+        temp_upload_channel_slack = self.outgoing_channel_slack.copy()
+        temp_download_channel_slack = self.incoming_channel_slack.copy()
+        temp_workload_slack = self.workload_slack[node.id].copy()
+        temp_buddy_workload_slack = self.workload_slack[buddy.id].copy()
+
+        required_time = node.get_task_runtime(core_group, task.workload, task.max_width, task.type, frequency_level)
+
+        workload_status, channel_status = self.is_assignable(node, core_group, task, predecessors_info, required_time,
+                                                             temp_upload_channel_slack, temp_download_channel_slack,
+                                                             temp_workload_slack)
+        buddy_workload_status, buddy_channel_status = self.is_assignable(buddy, core_group, task, predecessors_info,
+                                                                         required_time,
+                                                                         temp_upload_channel_slack,
+                                                                         temp_download_channel_slack,
+                                                                         temp_buddy_workload_slack)
+        if workload_status and channel_status and buddy_workload_status and buddy_channel_status:
+            self.workload_slack[node.id] = temp_workload_slack
+            self.outgoing_channel_slack = temp_upload_channel_slack
+            self.incoming_channel_slack = temp_download_channel_slack
+            self.workload_slack[buddy.id] = temp_buddy_workload_slack
+            return True
+
+        return False
+
     def assign(self, node, core_group, task, predecessors_info, frequency_level):
+        if node.layer == "EDGE":
+            if self.is_first_step:
+                if node.buddy != -1:
+                    if self.method_type == Method.PRIMARY_BACKUP_BUDDY_NODE_CORE:
+                        return self.edge_half_resource_assign(node, self.ecc.nodes[node.buddy], core_group, task,
+                                                              predecessors_info, frequency_level)
+                    elif self.method_type == Method.PRIMARY_BACKUP_BUDDY_NODE_DEADLINE:
+                        return self.edge_half_deadline_assign(node, self.ecc.nodes[node.buddy], core_group, task,
+                                                              predecessors_info, frequency_level)
+
         temp_upload_channel_slack = self.outgoing_channel_slack.copy()
         temp_download_channel_slack = self.incoming_channel_slack.copy()
         temp_workload_slack = self.workload_slack[node.id].copy()
@@ -366,10 +430,11 @@ class BuddyNodeStrictSAST(Optimizer):
                                                                             mapped_replicas_nodes,
                                                                             predecessors_mapped_nodes,
                                                                             predecessors_mapped_tasks)
-                    mapping_candidate_nodes = self.get_sorted_mapping_candidate_by_energy_and_workload(feasible_candidates,
-                                                                                                       predecessors_mapped_nodes,
-                                                                                                       predecessors_mapped_tasks,
-                                                                                                       current_task_id)
+                    mapping_candidate_nodes = self.get_sorted_mapping_candidate_by_energy_and_workload(
+                        feasible_candidates,
+                        predecessors_mapped_nodes,
+                        predecessors_mapped_tasks,
+                        current_task_id)
                     is_assigned = False
                     current_task = self.task_graph.tasks[current_task_id]
                     for n_id in mapping_candidate_nodes:
@@ -377,8 +442,10 @@ class BuddyNodeStrictSAST(Optimizer):
                         core_groups = self.get_core_groups_sorted(node, current_task.max_width)
                         for i in core_groups:
                             if self.assign(node, i, current_task, predecessors_mapping_info, len(node.frequencies) - 1):
-                                replica = len(self.task_mapping[self.task_mapping["task"] == current_task_id])
-                                self.task_mapping.loc[len(self.task_mapping)] = [current_task_id, replica, n_id, i,
+                                self.task_mapping.loc[len(self.task_mapping)] = [current_task_id, 0, n_id, i,
+                                                                                 len(node.frequencies) - 1, True,
+                                                                                 current_task.instance]
+                                self.task_mapping.loc[len(self.task_mapping)] = [current_task_id, 1, node.buddy, i,
                                                                                  len(node.frequencies) - 1, True,
                                                                                  current_task.instance]
                                 self.active_nodes[n_id] = 1
@@ -392,7 +459,7 @@ class BuddyNodeStrictSAST(Optimizer):
                 task_mapping_status = self.task_mapping[self.task_mapping["task"] == current_task_id]
                 if self.ecc.nodes[
                     task_mapping_status[task_mapping_status["replica"] == 0].iloc[0]["node"]].layer != "EDGE" or len(
-                        self.task_mapping[self.task_mapping["task"] == current_task_id]) == self.replicas:
+                    self.task_mapping[self.task_mapping["task"] == current_task_id]) == self.replicas:
                     are_all_replicas_mapped = True
 
             successor_tasks = self.task_graph.get_successor_tasks(current_task_id)
@@ -523,8 +590,10 @@ class BuddyNodeStrictSAST(Optimizer):
                 primary_task_info["frequency"]
             )
 
-            node_energy_consumption.loc[node_energy_consumption["node"] ==  primary_task_info["node"], "computation"] += task_execution_energy_consumption
-            node_energy_consumption.loc[node_energy_consumption["node"] == primary_task_info["node"], "overall"] += task_execution_energy_consumption
+            node_energy_consumption.loc[node_energy_consumption["node"] == primary_task_info[
+                "node"], "computation"] += task_execution_energy_consumption
+            node_energy_consumption.loc[node_energy_consumption["node"] == primary_task_info[
+                "node"], "overall"] += task_execution_energy_consumption
             execution_energy_consumption += task_execution_energy_consumption
 
             for r in range(len(task_replicas_info)):
@@ -534,9 +603,11 @@ class BuddyNodeStrictSAST(Optimizer):
                                                    task_replicas_info.iloc[r]["core_group"],
                                                    task_replicas_info.iloc[r]["frequency"]]
 
-                task_status = TaskStatus.ACTIVE.value if task_replicas_info.iloc[r]["replica"] == 0 else TaskStatus.DEACTIVATED.value
+                task_status = TaskStatus.ACTIVE.value if task_replicas_info.iloc[r][
+                                                             "replica"] == 0 else TaskStatus.DEACTIVATED.value
                 task_mapping_output_df.loc[len(task_mapping_output_df)] = [task_replicas_info.iloc[r]["node"],
-                                                                           self.ecc.nodes[task_replicas_info.iloc[r]["node"]].layer,
+                                                                           self.ecc.nodes[task_replicas_info.iloc[r][
+                                                                               "node"]].layer,
                                                                            task.instance,
                                                                            task.id,
                                                                            task.name,
@@ -575,20 +646,27 @@ class BuddyNodeStrictSAST(Optimizer):
 
                     edge = self.task_graph.edges[(s, d)]
 
-                    links_mapping_df.loc[len(links_mapping_df)] = [src_node_id, dest_node_id, s, src_node_replica, d, dest_node_replica]
+                    links_mapping_df.loc[len(links_mapping_df)] = [src_node_id, dest_node_id, s, src_node_replica, d,
+                                                                   dest_node_replica]
                     edge_mapping_output_df.loc[len(edge_mapping_output_df)] = [src_node_id, src_node.layer,
                                                                                dest_node_id, dest_node.layer,
-                                                                               s, src_task.name, src_task.type, src_node_replica,
-                                                                               d, dest_task.name, dest_task.type, dest_node_replica]
+                                                                               s, src_task.name, src_task.type,
+                                                                               src_node_replica,
+                                                                               d, dest_task.name, dest_task.type,
+                                                                               dest_node_replica]
 
                     if src_node_id != dest_node_id:
-                        task_communication_energy_consumption = self.ecc.get_comm_energy(src_node_id, dest_node_id, edge.weight)
+                        task_communication_energy_consumption = self.ecc.get_comm_energy(src_node_id, dest_node_id,
+                                                                                         edge.weight)
 
-                        node_energy_consumption.loc[src_node_id, "communication"] += task_communication_energy_consumption / 2
+                        node_energy_consumption.loc[
+                            src_node_id, "communication"] += task_communication_energy_consumption / 2
                         node_energy_consumption.loc[src_node_id, "overall"] += task_communication_energy_consumption / 2
 
-                        node_energy_consumption.loc[dest_node_id, "communication"] += task_communication_energy_consumption / 2
-                        node_energy_consumption.loc[dest_node_id, "overall"] += task_communication_energy_consumption / 2
+                        node_energy_consumption.loc[
+                            dest_node_id, "communication"] += task_communication_energy_consumption / 2
+                        node_energy_consumption.loc[
+                            dest_node_id, "overall"] += task_communication_energy_consumption / 2
 
                         communication_energy_consumption += task_communication_energy_consumption
 

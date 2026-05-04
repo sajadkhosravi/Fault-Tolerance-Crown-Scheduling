@@ -3,8 +3,12 @@ set -e
 
 source venv/bin/activate
 
+CORE=2
+RANDOM_TG_LOWER_RANGE=1
+RANDOM_TG_UPPER_RANGE=11
+
 ENVS=("STRICT" "RELAXED")
-DEADLINES=("LOOSE")
+DEADLINES=("MODERATE")
 METHODS=("ILP")
 
 SIZES=(MEDIUM)
@@ -17,6 +21,9 @@ METHOD_TYPES=(
 )
 
 PRS=(DISABLED NODE CORE DVFS)
+
+RANDOM_TG_TYPES=(RANDOM)
+RANDOM_TG_SIZES=(MEDIUM)
 
 for ENV in "${ENVS[@]}"; do
 for DEADLINE in "${DEADLINES[@]}"; do
@@ -54,13 +61,21 @@ for METHOD_TYPE in "${METHOD_TYPES[@]}"; do
     esac
 
 
+#    for BACKUP in "${BACKUPS[@]}"; do
+#    for PR in "${VALID_PRS[@]}"; do
+#        echo "Running: $ENV $SIZE $DEADLINE $METHOD $METHOD_TYPE $BACKUP $PR"
+#        GRB_LICENSE_FILE=/home/sajkh03/gurobi.lic chrt -f 99 taskset -c $CORE python3 SDE_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR"
+#    done
+#    done
+
     for BACKUP in "${BACKUPS[@]}"; do
     for PR in "${VALID_PRS[@]}"; do
-
-        echo "Running: $ENV $SIZE $DEADLINE $METHOD $METHOD_TYPE $BACKUP $PR"
-        python3 SDE_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR"
-#        python3 RD_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR" MEDIUM 0 1
-
+        for RANDOM_TG_TYPE in "${RANDOM_TG_TYPES[@]}"; do
+        for RANDOM_TG_SIZE in "${RANDOM_TG_SIZES[@]}"; do
+          echo "Running: $ENV $SIZE $DEADLINE $METHOD $METHOD_TYPE $BACKUP $PR $RANDOM_TG_TYPE $RANDOM_TG_SIZE"
+          GRB_LICENSE_FILE=/home/sajkh03/gurobi.lic chrt -f 99 taskset -c $CORE python3 RD_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR" "$RANDOM_TG_TYPE" "$RANDOM_TG_SIZE" "$RANDOM_TG_LOWER_RANGE" "$RANDOM_RANDOM_TG_UPPER_RANGE"
+        done
+        done
     done
     done
 

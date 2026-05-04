@@ -25,7 +25,7 @@ computation_resources = {
         "frequencies": [0.6, 0.7, 0.8, 0.9, 1.0],
         "cores": 4,
         "crown_layers": [1, 2, 4],
-        "dvfs_islands": [[0, 1, 2, 3]]
+        "dvfs_islands": [[1, 2, 3, 4]]
     },
 
     # Raspberry Pi 5 Model B
@@ -51,7 +51,7 @@ computation_resources = {
         "failure_rate": 0.05,
         "cores": 6,
         "crown_layers": [1, 3, 6],
-        "dvfs_islands": [[0, 1, 2, 3], [4, 5]]
+        "dvfs_islands": [[1, 2, 3, 4], [5, 6]]
     },
 
     # Intel Xeon Silver 4309Y (Ice Lake)
@@ -277,3 +277,13 @@ def test_get_child_core_groups_cloud():
     assert node.get_child_core_groups(8) == [18, 19]
     assert node.get_child_core_groups(9) == [20, 21]
     assert node.get_child_core_groups(10) == []
+
+def test_get_group_islands():
+    node = create_node("DEVICE")
+    assert node.groups_with_same_dvfs_island() == [[1, 2, 3, 4, 5, 6, 7]]
+
+    node = create_node("EDGE")
+    assert node.groups_with_same_dvfs_island() == [[2, 3, 5, 6, 7, 8], [4, 9, 10]]
+
+    node = create_node("CLOUD")
+    assert node.groups_with_same_dvfs_island() == []

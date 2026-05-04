@@ -61,7 +61,8 @@ class StrictECC:
             node_id_1 = self.get_node_id(layer_identifiers[buddy1[0]], int(buddy1[1:]))
             node_id_2 = self.get_node_id(layer_identifiers[buddy2[0]], int(buddy2[1:]))
             self.buddy_nodes.append((node_id_1, node_id_2))
-
+            self.nodes[node_id_1].buddy = node_id_2
+            self.nodes[node_id_2].buddy = node_id_1
     def add_node(self, layer, node):
         node.id = len(self.nodes)
         node.layer = layer
@@ -154,7 +155,8 @@ class StrictECC:
         frequency_levels = []
         for node in self.nodes:
             crown_layers = ",".join(str(layer)for layer in node.crown_layers)
-            frequency_levels.append((node.id, len(node.frequencies), node.cores, node.status.value, crown_layers))
+            dvfs_islands_str = "|".join(",".join(str(m) for m in dvfs_island) for dvfs_island in node.dvfs_islands)
+            frequency_levels.append((node.id, len(node.frequencies), node.cores, node.status.value, crown_layers, dvfs_islands_str))
         return frequency_levels
 
     def get_nodes_by_status(self, status):

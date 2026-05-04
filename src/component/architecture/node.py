@@ -1,5 +1,4 @@
 from .node_status import Status as NodeStatus
-import math
 
 class Node:
     def __init__(self, n_id=-1, name="", layer="", layer_idx=-1, spec=None, symmetric_level=1):
@@ -24,6 +23,7 @@ class Node:
         self.dvfs_islands = spec["dvfs_islands"]
 
         self.num_core_groups = 0
+        self.buddy = -1
         for crown_layer in self.crown_layers:
             self.num_core_groups += crown_layer
 
@@ -152,3 +152,27 @@ class Node:
                                                                               task.type,
                                                                               k)
         return sorted(required_energy, key=lambda x: required_energy[x])
+
+    def get_reserved_core_groups_for_buddy(self, is_buddy):
+        half = self.cores // 2
+        core_range = range(half, self.cores) if is_buddy else range(half)
+
+        reserved_core_groups = set()
+        for m in core_range:
+            reserved_core_groups.update(self.get_groups(m))
+
+        return reserved_core_groups
+
+    def groups_with_same_dvfs_island(self):
+        group_islands = []
+        for island in self.dvfs_islands:
+            groups = set()
+            for proc in island:
+                groups.update(self.get_groups(proc))
+            group_islands.append(sorted(groups))
+
+        if len(group_islands) > 1:
+            common = set.intersection(*[set(subarray) for subarray in group_islands])
+            for i in range(len(group_islands)):
+                group_islands[i] = sorted(list(set(group_islands[i]) - common))
+        return group_islands
