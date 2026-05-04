@@ -72,8 +72,8 @@ for METHOD_TYPE in "${METHOD_TYPES[@]}"; do
     for PR in "${VALID_PRS[@]}"; do
         for RANDOM_TG_TYPE in "${RANDOM_TG_TYPES[@]}"; do
         for RANDOM_TG_SIZE in "${RANDOM_TG_SIZES[@]}"; do
-          echo "Running: $ENV $SIZE $DEADLINE $METHOD $METHOD_TYPE $BACKUP $PR $RANDOM_TG_TYPE $RANDOM_TG_SIZE"
-          GRB_LICENSE_FILE=/home/sajkh03/gurobi.lic chrt -f 99 taskset -c $CORE python3 RD_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR" "$RANDOM_TG_TYPE" "$RANDOM_TG_SIZE" "$RANDOM_TG_LOWER_RANGE" "$RANDOM_RANDOM_TG_UPPER_RANGE"
+          echo "Running: $ENV $SIZE $DEADLINE $METHOD $METHOD_TYPE $BACKUP $PR $RANDOM_TG_TYPE $RANDOM_TG_SIZE $RANDOM_TG_LOWER_RANGE $RANDOM_TG_UPPER_RANGE"
+          GRB_LICENSE_FILE=/home/sajkh03/gurobi.lic chrt -f 99 taskset -c $CORE python3 RD_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR" "$RANDOM_TG_TYPE" "$RANDOM_TG_SIZE" "$RANDOM_TG_LOWER_RANGE" "$RANDOM_TG_UPPER_RANGE"
         done
         done
     done
