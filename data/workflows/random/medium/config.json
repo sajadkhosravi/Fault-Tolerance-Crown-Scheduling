@@ -59,7 +59,7 @@
     "max_width_pow2": false
   },
   "edge_probability": 0.001,
-  "num_graphs": 10,
+  "num_graphs": 25,
   "instances_per_graph": 1,
   "seed": 148806,
   "base_name": "medium_graph"

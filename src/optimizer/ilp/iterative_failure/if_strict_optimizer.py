@@ -218,7 +218,7 @@ class StrictOptimizer(Optimizer):
                     for k in self.sets_K[cloud_id]
                 )
                 == 1,
-                name="constraint_sink_task_premapped_{0}".format(sink_task),
+                name="constraint_sink_tasks_premapped_{0}".format(sink_task),
             )
 
     def set_task_mapping_constraints(self):
