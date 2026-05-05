@@ -58,7 +58,7 @@ def parse_arguments():
         "backup", type=int, default=0, choices=range(0, 2), help="Backup per task"
     )
     parser.add_argument("preserve_mapping_level", default=MappingLevel.DISABLED, choices=[level.value for level in MappingLevel], help="Preserve mapping level, DEFAULT: DISABLED")
-    parser.add_argument("graph_type", choices=["RANDOM", "ITG", "COT"], help="Type of random task graph")
+    parser.add_argument("graph_type", choices=["RANDOM", "RANDOM_TREE"], help="Type of random task graph")
     parser.add_argument("graph_size", choices=[size.value for size in RandomTaskGraphSize], help="Size of the random task graph")
     parser.add_argument("instances_id_from", type=int, default=1, help="Starting index of test instances to run")
     parser.add_argument("instances_id_to", type=int, default=10, help="Ending index of test instances to run")
