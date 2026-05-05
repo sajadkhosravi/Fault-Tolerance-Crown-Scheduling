@@ -208,6 +208,17 @@ class TwoStepsStrictOptimizer(Optimizer):
                 == 1,
                 name="constraint_source_task_premapped_{0}".format(source_task),
             )
+            self.opt_model.addConstr(
+                grb.quicksum(
+                    self.x_vars[source_task, r, u, i, k]
+                    for r in range(1, self.set_R[source_task])
+                    for u in self.set_U
+                    for i in self.sets_I[u]
+                    for k in self.sets_K[u]
+                )
+                == 0,
+                name="constraint_no_backup_source_task_{0}".format(source_task),
+            )
             current_device_idx += 1
             if current_device_idx >= len(devices):
                 current_device_idx = 0
@@ -224,21 +235,31 @@ class TwoStepsStrictOptimizer(Optimizer):
                 == 1,
                 name="constraint_sink_task_premapped_{0}".format(sink_task),
             )
+            self.opt_model.addConstr(
+                grb.quicksum(
+                    self.x_vars[sink_task, r, u, i, k]
+                    for r in range(1, self.set_R[sink_task])
+                    for u in self.set_U
+                    for i in self.sets_I[u]
+                    for k in self.sets_K[u]
+                )
+                == 0,
+                name="constraint_no_backup_sink_task_{0}".format(sink_task),
+            )
 
     def set_task_mapping_constraints(self):
         # Constraint: map each main task to exactly one node, core group, and frequency level
         for j in self.set_J:
-            for r in range(self.set_R[j]):
-                self.opt_model.addConstr(
-                    grb.quicksum(
-                        self.x_vars[j, 0, u, i, k]
-                        for u in self.set_U
-                        for i in self.sets_I[u]
-                        for k in self.sets_K[u]
-                    )
-                    == 1,
-                    name="constraint_mapped_once_{0}_{1}".format(j, r),
+            self.opt_model.addConstr(
+                grb.quicksum(
+                    self.x_vars[j, 0, u, i, k]
+                    for u in self.set_U
+                    for i in self.sets_I[u]
+                    for k in self.sets_K[u]
                 )
+                == 1,
+                name="constraint_mapped_once_{0}_{1}".format(j, 0),
+            )
 
         if not self.is_first_step:
             for j in self.set_J:
@@ -262,21 +283,42 @@ class TwoStepsStrictOptimizer(Optimizer):
                 if self.set_R[j] > 1:
                     self.opt_model.addConstr(
                         grb.quicksum(
+                            self.x_vars[j, r, u, i, k]
+                            for r in range(1, self.set_R[j])
+                            for u in self.set_U
+                            for i in self.sets_I[u]
+                            for k in self.sets_K[u]
+                        )
+                        +
+                        grb.quicksum(
+                            self.x_vars[j, 0, u, i, k]
+                            for u in self.set_U
+                            if self.ecc.nodes[u].layer != "EDGE"
+                            for i in self.sets_I[u]
+                            for k in self.sets_K[u]
+                        ) <= 1,
+                        name="constraint_avoid_mapping_backup_task_of_task_{0}_mapped_on_device_or_cloud".format(
+                            j
+                        ),
+                    )
+
+                    self.opt_model.addConstr(
+                        grb.quicksum(
+                            self.x_vars[j, r, u, i, k]
+                            for r in range(1, self.set_R[j])
+                            for u in self.set_U
+                            for i in self.sets_I[u]
+                            for k in self.sets_K[u]
+                        )
+                        ==
+                        grb.quicksum(
                             self.x_vars[j, 0, u, i, k]
                             for u in self.set_U
                             if self.ecc.nodes[u].layer == "EDGE"
                             for i in self.sets_I[u]
                             for k in self.sets_K[u]
-                        ) -
-                        grb.quicksum(
-                            self.x_vars[j, r, u, i, k] / self.set_R[j]
-                            for r in range(self.set_R[j])
-                            for u in self.set_U
-                            for i in self.sets_I[u]
-                            for k in self.sets_K[u]
-                        )
-                        == 0,
-                        name="constraint_avoid_mapping_backup_task_{0}_mapped_on_device_or_cloud".format(
+                        ),
+                        name="constraint_avoid_mapping_backup_task_of_task_{0}_mapped_on_device_or_cloud".format(
                             j
                         ),
                     )
@@ -697,7 +739,7 @@ class TwoStepsStrictOptimizer(Optimizer):
             nodes_base_energies = [0.0] * num_nodes
             for i in range(len(active_nodes)):
                 nodes_base_energies[i] = (
-                    self.ecc.nodes[i].get_base_power() * self.deadline * active_nodes[i]
+                        self.ecc.nodes[i].get_base_power() * self.deadline * active_nodes[i]
                 )
                 total_node_energy += nodes_base_energies[i]
                 if active_nodes[i] == 0 and self.ecc.nodes[i].status != NodeStatus.FAILED:
@@ -803,7 +845,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                 )
                 comm_node_energies[comm_source_nodes[i]] += consumed_energy / 2
                 comm_node_energies[comm_target_nodes[i]] += consumed_energy / 2
-                
+
                 edge_mapping_output_df.loc[i] = [
                     comm_source_nodes[i],
                     self.ecc.nodes[comm_source_nodes[i]].layer,
@@ -825,9 +867,9 @@ class TwoStepsStrictOptimizer(Optimizer):
             node_energies = [0.0] * num_nodes
             for i in range(num_nodes):
                 node_energies[i] = (
-                    node_computational_energies[i]
-                    + nodes_base_energies[i]
-                    + comm_node_energies[i]
+                        node_computational_energies[i]
+                        + nodes_base_energies[i]
+                        + comm_node_energies[i]
                 )
 
             data = {

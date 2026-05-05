@@ -60,6 +60,7 @@ class RDTestCase(TestCase):
                 ("E1", "C0"),
                 ("E2", "C0"),
                 ("E3", "C0"),
+
                 # DEVICE -> EDGE
                 ("D0", "E0"),
                 ("D1", "E0"),
@@ -67,21 +68,29 @@ class RDTestCase(TestCase):
                 ("D3", "E0"),
                 ("D4", "E0"),
                 ("D5", "E0"),
+                ("D6", "E0"),
+                ("D7", "E0"),
 
                 ("D0", "E1"),
                 ("D1", "E1"),
                 ("D2", "E1"),
                 ("D3", "E1"),
+                ("D4", "E1"),
+                ("D5", "E1"),
                 ("D6", "E1"),
                 ("D7", "E1"),
 
                 ("D0", "E2"),
                 ("D1", "E2"),
+                ("D2", "E2"),
+                ("D3", "E2"),
                 ("D4", "E2"),
                 ("D5", "E2"),
                 ("D6", "E2"),
                 ("D7", "E2"),
 
+                ("D0", "E3"),
+                ("D1", "E3"),
                 ("D2", "E3"),
                 ("D3", "E3"),
                 ("D4", "E3"),
@@ -98,7 +107,7 @@ class RDTestCase(TestCase):
                 "task_graph": [
                     {
                         "path": self.data_path + "{GRAPH_SIZE}_graph_{G_ID}.graphml".format(G_ID=self.graph_instance_id, GRAPH_SIZE=self.graph_size),
-                        "instances": 1 if self.graph_type == "random" else 8,
+                        "instances": 1,
                     },
                 ],
             },

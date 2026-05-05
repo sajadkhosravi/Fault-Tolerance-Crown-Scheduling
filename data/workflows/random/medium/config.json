@@ -1,14 +1,14 @@
 {
-  "graph_type": "random",
-  "total_tasks": 33,
+  "graph_type": "tree",
+  "total_tasks": 14,
   "task_types": [
     {
       "name": "BRANCH",
       "probability": null,
-      "workload_min": 10.0,
-      "workload_max": 1000.0,
+      "workload_min": 1.0,
+      "workload_max": 199.9,
       "edge_weight_min": 1.0,
-      "edge_weight_max": 10.0,
+      "edge_weight_max": 20.0,
       "max_width_min": 1024,
       "max_width_max": 1024,
       "max_width_pow2": true
@@ -17,9 +17,9 @@
       "name": "FMULT",
       "probability": null,
       "workload_min": 1.0,
-      "workload_max": 1000.0,
+      "workload_max": 200.0,
       "edge_weight_min": 1.0,
-      "edge_weight_max": 10.0,
+      "edge_weight_max": 20.0,
       "max_width_min": 1024,
       "max_width_max": 1024,
       "max_width_pow2": true
@@ -28,9 +28,9 @@
       "name": "MATMUL",
       "probability": null,
       "workload_min": 1.0,
-      "workload_max": 1000.0,
+      "workload_max": 200.0,
       "edge_weight_min": 1.0,
-      "edge_weight_max": 10.0,
+      "edge_weight_max": 20.0,
       "max_width_min": 1024,
       "max_width_max": 1024,
       "max_width_pow2": true
@@ -42,7 +42,7 @@
     "workload_min": 1.0,
     "workload_max": 10.0,
     "edge_weight_min": 1.0,
-    "edge_weight_max": 10.0,
+    "edge_weight_max": 20.0,
     "max_width_min": 1,
     "max_width_max": 1,
     "max_width_pow2": false
@@ -53,7 +53,7 @@
     "workload_min": 1.0,
     "workload_max": 10.0,
     "edge_weight_min": 1.0,
-    "edge_weight_max": 10.0,
+    "edge_weight_max": 20.0,
     "max_width_min": 1,
     "max_width_max": 1,
     "max_width_pow2": false
@@ -61,6 +61,8 @@
   "edge_probability": 0.001,
   "num_graphs": 20,
   "instances_per_graph": 1,
-  "seed": 670417,
+  "in_degree_min": 1,
+  "in_degree_max": 4,
+  "seed": 298157,
   "base_name": "medium_graph"
 }

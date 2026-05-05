@@ -2,7 +2,7 @@ from data.test_cases.random_DAGs.primary_backup_two_steps.medium_strict_env impo
 
 
 class RDTestCase(StrictMediumRDTestCase):
-    def __init__(self, deadline, method, method_type, backup, timestamp, preserve_mapping_level, tg_size, tg_instance_id):
+    def __init__(self, deadline, method, method_type, backup, timestamp, preserve_mapping_level, tg_type, tg_size, tg_instance_id):
         super().__init__(
             deadline,
             method,
@@ -10,6 +10,7 @@ class RDTestCase(StrictMediumRDTestCase):
             backup,
             timestamp,
             preserve_mapping_level,
+            tg_type,
             tg_size,
             tg_instance_id
         )

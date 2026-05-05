@@ -45,9 +45,9 @@ class Optimizer:
         total_workload = self.task_graph.get_total_workload()
         lower_bound = total_workload / \
             (cloud_cores * self.ecc.nodes_spec["CLOUD"]["frequencies"][-1])
-        upper_target = total_workload / \
-            (device_cores * self.ecc.nodes_spec["DEVICE"]["frequencies"][0])
-        computation_deadline = (lower_bound + upper_target) / 2
+        upper_bound = total_workload / \
+            (1 * self.ecc.nodes_spec["DEVICE"]["frequencies"][0])
+        computation_deadline = (lower_bound + upper_bound) / 2
 
         # STEP2: Calculate required time for communication all input data between devices and cloud.
         total_data = self.task_graph.get_total_data()
