@@ -62,7 +62,7 @@
   "num_graphs": 20,
   "instances_per_graph": 1,
   "in_degree_min": 2,
-  "in_degree_max": 1,
+  "in_degree_max": 2,
   "seed": 260794,
   "base_name": "medium_graph"
 }
