@@ -13,7 +13,8 @@ import os
 
 class TwoStepsStrictOptimizer(Optimizer):
 
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True,
+                 method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
         super().__init__(task_graph, ecc)
         self.is_first_step = is_first_step
         self.method_type = method_type
@@ -88,7 +89,7 @@ class TwoStepsStrictOptimizer(Optimizer):
             self.z_vars[node_id].setAttr(grb.GRB.Attr.UB, 0.0)
 
     def pre_map_tasks(
-        self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE
+            self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE
     ):
 
         failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
@@ -162,8 +163,8 @@ class TwoStepsStrictOptimizer(Optimizer):
             row = y_val_df_row[1]
             if int(row["solution_value"]) == 1:
                 if (
-                    int(row["link_source"]) in failed_nodes
-                    or int(row["link_target"]) in failed_nodes
+                        int(row["link_source"]) in failed_nodes
+                        or int(row["link_target"]) in failed_nodes
                 ):
                     continue
 
@@ -266,16 +267,13 @@ class TwoStepsStrictOptimizer(Optimizer):
                             if self.ecc.nodes[u].layer == "EDGE"
                             for i in self.sets_I[u]
                             for k in self.sets_K[u]
-                        )
-                        - (
-                            grb.quicksum(
-                                self.x_vars[j, r, u, i, k]
-                                for r in range(1, self.set_R[j])
-                                for u in self.set_U
-                                for i in self.sets_I[u]
-                                for k in self.sets_K[u]
-                            )
-                            / (self.set_R[j] - 1)
+                        ) -
+                        grb.quicksum(
+                            self.x_vars[j, r, u, i, k] / self.set_R[j]
+                            for r in range(self.set_R[j])
+                            for u in self.set_U
+                            for i in self.sets_I[u]
+                            for k in self.sets_K[u]
                         )
                         == 0,
                         name="constraint_avoid_mapping_backup_task_{0}_mapped_on_device_or_cloud".format(
@@ -314,7 +312,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                             for k in self.sets_K[u]:
                                 self.opt_model.addConstr(
                                     self.z_vars[u] >= self.x_vars[j, r, u, i, k],
-                                    name="constraint_active_one_{0}_{1}_{2}_{3}_{4}".format(
+                                    name="constraint_active_z_for_task_{0}_{1}_on_{2}_{3}_{4}".format(
                                         j, r, u, i, k
                                     ),
                                 )
@@ -328,7 +326,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                     for k in self.sets_K[u]
                     if self.task_graph.tasks[j].workload > 0
                 ),
-                name="constraint_active_zero_{0}".format(u),
+                name="constraint_active_z_{0}".format(u),
             )
 
     def set_network_constraints(self):
@@ -377,8 +375,8 @@ class TwoStepsStrictOptimizer(Optimizer):
         for u in self.set_U:
             for v in self.set_U:
                 if (
-                    u != v
-                    and self.ecc.nodes[u].layer_idx >= self.ecc.nodes[v].layer_idx
+                        u != v
+                        and self.ecc.nodes[u].layer_idx >= self.ecc.nodes[v].layer_idx
                 ):
                     self.opt_model.addConstr(
                         grb.quicksum(
@@ -554,7 +552,7 @@ class TwoStepsStrictOptimizer(Optimizer):
         # Consider communication energy for both primary and backup tasks
         objective += grb.quicksum(
             self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
-            * self.y_vars[u, v, s, r, d, rdash]
+            * self.y_vars[u, v, s, r, d, rdash] / self.deadline
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])
@@ -562,44 +560,30 @@ class TwoStepsStrictOptimizer(Optimizer):
         )
 
         objective += grb.quicksum(
-            self.y_vars[u, v, s, r, d, rdash] * 100
+            self.y_vars[u, v, s, r, d, rdash] * 1000
             for u in self.set_U
             for v in self.set_U
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])
             for rdash in range(self.set_R[d])
         )
-        if self.is_first_step:
-            objective += grb.quicksum(
-                self.ecc.nodes[u].get_task_energy(
-                    i,
-                    self.task_graph.tasks[j].workload,
-                    self.task_graph.tasks[j].max_width,
-                    self.task_graph.tasks[j].type,
-                    k,
-                )
-                * self.x_vars[j, r, u, i, k]
-                for u in self.set_U
-                for i in self.sets_I[u]
-                for j in self.set_J
-                for r in range(self.set_R[j])
-                for k in self.sets_K[u]
+
+        objective += grb.quicksum(
+            self.ecc.nodes[u].get_task_energy(
+                i,
+                self.task_graph.tasks[j].workload,
+                self.task_graph.tasks[j].max_width,
+                self.task_graph.tasks[j].type,
+                k,
             )
-        else:
-            objective += grb.quicksum(
-                self.ecc.nodes[u].get_task_energy(
-                    i,
-                    self.task_graph.tasks[j].workload,
-                    self.task_graph.tasks[j].max_width,
-                    self.task_graph.tasks[j].type,
-                    k,
-                )
-                * self.x_vars[j, 0, u, i, k]
-                for u in self.set_U
-                for i in self.sets_I[u]
-                for j in self.set_J
-                for k in self.sets_K[u]
-            )
+            * self.x_vars[j, 0, u, i, k] / self.deadline
+            for u in self.set_U
+            for i in self.sets_I[u]
+            for j in self.set_J
+            for k in self.sets_K[u]
+        )
+
+        if not self.is_first_step:
             for j in self.set_J:
                 for r in range(1, self.set_R[j]):
                     objective += grb.quicksum(
@@ -611,7 +595,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                             k,
                         )
                         * self.x_vars[j, r, u, i, k]
-                        * (self.ecc.nodes[u].failure_rate ** r)
+                        * (self.ecc.nodes[u].failure_rate ** r) / self.deadline
                         for u in self.set_U
                         for i in self.sets_I[u]
                         for k in self.sets_K[u]

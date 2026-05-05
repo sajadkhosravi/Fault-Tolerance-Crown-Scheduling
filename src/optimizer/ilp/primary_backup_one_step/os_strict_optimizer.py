@@ -167,12 +167,12 @@ class OneStepStrictOptimizer(Optimizer):
                     - (
                         grb.quicksum(
                             self.x_vars[j, r, u, i, k]
-                            for r in range(1, self.set_R[j])
+                            for r in range(self.set_R[j])
                             for u in self.set_U
                             for i in self.sets_I[u]
                             for k in self.sets_K[u]
                         )
-                        / (self.set_R[j] - 1)
+                        / self.set_R[j]
                     )
                     == 0,
                     name="constraint_avoid_mapping_backup_task_{0}_mapped_on_device_or_cloud".format(
@@ -212,7 +212,7 @@ class OneStepStrictOptimizer(Optimizer):
                                 self.opt_model.addConstr(
                                     self.z_vars[u] >= self.x_vars[j,
                                                                   r, u, i, k],
-                                    name="constraint_active_one_{0}_{1}_{2}_{3}_{4}".format(
+                                    name="constraint_active_z_for_task_{0}_{1}_on_{2}_{3}_{4}".format(
                                         j, r, u, i, k
                                     ),
                                 )
@@ -226,7 +226,7 @@ class OneStepStrictOptimizer(Optimizer):
                     for k in self.sets_K[u]
                     if self.task_graph.tasks[j].workload > 0
                 ),
-                name="constraint_active_zero_{0}".format(u),
+                name="constraint_active_z_{0}".format(u),
             )
 
     def set_network_constraints(self):
@@ -456,7 +456,7 @@ class OneStepStrictOptimizer(Optimizer):
         objective += grb.quicksum(
             self.ecc.get_comm_energy(
                 u, v, self.task_graph.edges[(s, d)].weight)
-            * self.y_vars[u, v, s, r, d, rdash]
+            * self.y_vars[u, v, s, r, d, rdash] / self.deadline
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])
@@ -464,7 +464,7 @@ class OneStepStrictOptimizer(Optimizer):
         )
 
         objective += grb.quicksum(
-            self.y_vars[u, v, s, r, d, rdash] * 100
+            self.y_vars[u, v, s, r, d, rdash] * 1000
             for u in self.set_U
             for v in self.set_U
             for s, d in self.task_graph.edges
@@ -479,7 +479,7 @@ class OneStepStrictOptimizer(Optimizer):
                 self.task_graph.tasks[j].type,
                 k,
             )
-            * self.x_vars[j, 0, u, i, k]
+            * self.x_vars[j, 0, u, i, k] / self.deadline
             for u in self.set_U
             for i in self.sets_I[u]
             for j in self.set_J
@@ -496,7 +496,7 @@ class OneStepStrictOptimizer(Optimizer):
                         k,
                     )
                     * self.x_vars[j, r, u, i, k]
-                    * (self.ecc.nodes[u].failure_rate ** r)
+                    * (self.ecc.nodes[u].failure_rate ** r) / self.deadline
                     for u in self.set_U
                     for i in self.sets_I[u]
                     for k in self.sets_K[u]
