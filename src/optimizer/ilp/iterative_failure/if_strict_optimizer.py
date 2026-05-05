@@ -512,7 +512,7 @@ class StrictOptimizer(Optimizer):
                 self.task_graph.tasks[j].type,
                 k,
             )
-            * self.x_vars[j, r, u, i, k]
+            * self.x_vars[j, r, u, i, k] / self.deadline
             for u in self.set_U
             for i in self.sets_I[u]
             for j in self.set_J
@@ -521,14 +521,14 @@ class StrictOptimizer(Optimizer):
         )
         objective += grb.quicksum(
             self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
-            * self.y_vars[u, v, s, r, d, rdash]
+            * self.y_vars[u, v, s, r, d, rdash] / self.deadline
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])
             for rdash in range(self.set_R[d])
         )
         objective += grb.quicksum(
-            self.y_vars[u, v, s, r, d, rdash] * 100
+            self.y_vars[u, v, s, r, d, rdash] * 1000
             for u in self.set_U
             for v in self.set_U
             for s, d in self.task_graph.edges
