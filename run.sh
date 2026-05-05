@@ -3,7 +3,7 @@ set -e
 
 source venv/bin/activate
 
-LOG_NAME = "log_run.txt"
+LOG_NAME="log_run.txt"
 CORE=2
 RANDOM_TG_LOWER_RANGE=1
 RANDOM_TG_UPPER_RANGE=21
@@ -14,9 +14,9 @@ METHODS=("ILP")
 
 SIZES=(MEDIUM)
 METHOD_TYPES=(
-  ITERATIVE_FAILURE
+#  ITERATIVE_FAILURE
   PRIMARY_BACKUP_TWO_STEPS
-  PRIMARY_BACKUP_ONE_STEP
+#  PRIMARY_BACKUP_ONE_STEP
 )
 
 PRS=(DISABLED NODE CORE DVFS)
@@ -74,7 +74,7 @@ for METHOD_TYPE in "${METHOD_TYPES[@]}"; do
               for ((RANDOM_TG_INDEX=$RANDOM_TG_LOWER_RANGE; RANDOM_TG_INDEX<=$RANDOM_TG_UPPER_RANGE; RANDOM_TG_INDEX++)); do
                 echo "Started: $(date)" >> $LOG_NAME
                 echo "Running: $ENV $SIZE $DEADLINE $METHOD $METHOD_TYPE $BACKUP $PR $RANDOM_TG_TYPE $RANDOM_TG_SIZE $RANDOM_TG_INDEX" >> $LOG_NAME
-                GRB_LICENSE_FILE=/home/sajkh03/gurobi.lic chrt -f 99 taskset -c $CORE python3 RD_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR" "$RANDOM_TG_TYPE" "$RANDOM_TG_SIZE" "$RANDOM_TG_INDEX" "$((RANDOM_TG_INDEX + 1))"
+                GRB_LICENSE_FILE=/home/sajadkh/gurobi.lic chrt -f 99 taskset -c $CORE python3 RD_run.py "$ENV" "$SIZE" "$DEADLINE" "$METHOD" "$METHOD_TYPE" "$BACKUP" "$PR" "$RANDOM_TG_TYPE" "$RANDOM_TG_SIZE" "$RANDOM_TG_INDEX" "$((RANDOM_TG_INDEX + 1))"
                 echo "Finished: $(date)" >> $LOG_NAME
               done
             done

@@ -1,12 +1,12 @@
 {
   "graph_type": "random",
-  "total_tasks": 40,
+  "total_tasks": 33,
   "task_types": [
     {
       "name": "BRANCH",
       "probability": null,
       "workload_min": 10.0,
-      "workload_max": 50.0,
+      "workload_max": 1000.0,
       "edge_weight_min": 1.0,
       "edge_weight_max": 10.0,
       "max_width_min": 1024,
@@ -16,8 +16,8 @@
     {
       "name": "FMULT",
       "probability": null,
-      "workload_min": 10.0,
-      "workload_max": 50.0,
+      "workload_min": 1.0,
+      "workload_max": 1000.0,
       "edge_weight_min": 1.0,
       "edge_weight_max": 10.0,
       "max_width_min": 1024,
@@ -27,8 +27,8 @@
     {
       "name": "MATMUL",
       "probability": null,
-      "workload_min": 10.0,
-      "workload_max": 49.4,
+      "workload_min": 1.0,
+      "workload_max": 1000.0,
       "edge_weight_min": 1.0,
       "edge_weight_max": 10.0,
       "max_width_min": 1024,
@@ -40,7 +40,7 @@
     "task_type": "MEMORY",
     "count": 8,
     "workload_min": 1.0,
-    "workload_max": 5.0,
+    "workload_max": 10.0,
     "edge_weight_min": 1.0,
     "edge_weight_max": 10.0,
     "max_width_min": 1,
@@ -51,7 +51,7 @@
     "task_type": "MEMORY",
     "count": 1,
     "workload_min": 1.0,
-    "workload_max": 5.0,
+    "workload_max": 10.0,
     "edge_weight_min": 1.0,
     "edge_weight_max": 10.0,
     "max_width_min": 1,
@@ -61,6 +61,6 @@
   "edge_probability": 0.001,
   "num_graphs": 20,
   "instances_per_graph": 1,
-  "seed": 783672,
+  "seed": 670417,
   "base_name": "medium_graph"
 }
