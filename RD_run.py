@@ -150,9 +150,8 @@ if __name__ == "__main__":
     instances_id_from = args.instances_id_from
     instances_id_to = args.instances_id_to
 
-    timestamp = int(time.time())
-
     for i in range(instances_id_from, instances_id_to):
+        timestamp = int(time.time())
         test_case = load_test_case(env_type, env_size, deadline, method, method_type, backup, preserve_mapping_level, graph_type, graph_size, i)
 
         preset_deadlines = {}
