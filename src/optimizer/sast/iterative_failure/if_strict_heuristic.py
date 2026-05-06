@@ -22,6 +22,8 @@ class StrictSAST(Optimizer):
         self.failed_nodes = []
         self.task_mapping = pd.DataFrame(columns=["task", "replica", "node", "core_group", "frequency", "is_mapped", "instance"])
         self.last_round_mapped_tasks = []
+        self.active_dvfs_on_islands = [[-1 for _ in range(len(self.ecc.nodes[u].dvfs_islands))] for u in range(self.ecc.get_num_nodes())]
+        self.preserved_mapping_level = PreserveMappingLevel.DISABLED
 
 
     def get_node_available_outgoing_links_volume(self, node, dest_layer_idx):
@@ -85,6 +87,7 @@ class StrictSAST(Optimizer):
 
     def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
         num_nodes = self.ecc.get_num_nodes()
+        self.preserved_mapping_level = preserve_mapping_level
 
         if "workload_slack" in last_round_results:
             for u in range(num_nodes):
@@ -383,27 +386,55 @@ class StrictSAST(Optimizer):
             selected_frequency = -2
 
             node = self.ecc.nodes[old_mapping["node"]]
+            dvfs_island_groups = node.groups_with_same_dvfs_island()
             t_id = self.task_graph.tasks[old_mapping["task"]]
             sorted_group_frequency_list = node.get_required_energy_on_different_groups_and_frequencies(t_id)
 
-            if self.task_mapping.iloc[j]["task"] in self.last_round_mapped_tasks:
+            if self.preserved_mapping_level == PreserveMappingLevel.CORE or self.preserved_mapping_level == PreserveMappingLevel.DVFS:
+                if self.task_mapping.iloc[j]["task"] in self.last_round_mapped_tasks:
+                    acceptable_groups = []
+                    for ik in sorted_group_frequency_list:
+                        ik_arr = ik.split("-")
+                        if self.preserved_mapping_level == PreserveMappingLevel.CORE:
+                            if int(ik_arr[0]) == current_core_group:
+                                acceptable_groups.append(ik)
+                        elif self.preserved_mapping_level == PreserveMappingLevel.DVFS:
+                            break
+                    sorted_group_frequency_list = acceptable_groups
+
+            if len(dvfs_island_groups) > 0:
                 acceptable_groups = []
                 for ik in sorted_group_frequency_list:
                     ik_arr = ik.split("-")
-                    if int(ik_arr[0]) == current_core_group:
-                        acceptable_groups.append(ik)
+                    for island_id in range(len(dvfs_island_groups)):
+                        if int(ik_arr[0]) in dvfs_island_groups[island_id]:
+                            if int(ik_arr[1]) == self.active_dvfs_on_islands[node.id][island_id]:
+                                acceptable_groups.append(ik)
+                            elif self.active_dvfs_on_islands[node.id][island_id] == -1:
+                                acceptable_groups.append(ik)
+                        else:
+                            continue
                 sorted_group_frequency_list = acceptable_groups
 
+            if len(sorted_group_frequency_list) == 0:
+                return False
             self.unassign(node, current_core_group, t_id, current_frequency)
             for ik in sorted_group_frequency_list:
                 ik_arr = ik.split("-")
                 if self.assign(node, int(ik_arr[0]), t_id, pd.DataFrame(), int(ik_arr[1])):
                     selected_core_group = int(ik_arr[0])
                     selected_frequency = int(ik_arr[1])
+                    for island_id in range(len(dvfs_island_groups)):
+                        if int(ik_arr[0]) in dvfs_island_groups[island_id]:
+                            if self.active_dvfs_on_islands[node.id][island_id] == -1:
+                                self.active_dvfs_on_islands[node.id][island_id] = int(ik_arr[1])
                     break
-
+            if selected_core_group == -1 or selected_frequency == -2:
+                return False
             self.task_mapping.loc[j, "core_group"] = selected_core_group
             self.task_mapping.loc[j, "frequency"] = selected_frequency
+
+        return True
 
     def optimize(self):
         start_time = time.perf_counter()
@@ -420,8 +451,11 @@ class StrictSAST(Optimizer):
                 if not is_feasible:
                     status = OPT_STATUS.INFEASIBLE
                 else:
-                    self.tune_mapping()
-                    status = OPT_STATUS.FEASIBLE
+                    is_feasible = self.tune_mapping()
+                    if is_feasible:
+                        status = OPT_STATUS.FEASIBLE
+                    else:
+                        status = OPT_STATUS.INFEASIBLE
         end_time = time.perf_counter()
         optimization_time = end_time - start_time
         return {
