@@ -23,7 +23,7 @@ class StrictSAST(Optimizer):
         self.task_mapping = pd.DataFrame(columns=["task", "replica", "node", "core_group", "frequency", "is_mapped", "instance"])
         self.last_round_mapped_tasks = []
         self.active_dvfs_on_islands = [[-1 for _ in range(len(self.ecc.nodes[u].dvfs_islands))] for u in range(self.ecc.get_num_nodes())]
-        self.preserved_mapping_level = PreserveMappingLevel.DISABLED
+        self.preserve_mapping_level = PreserveMappingLevel.DISABLED
 
 
     def get_node_available_outgoing_links_volume(self, node, dest_layer_idx):
@@ -87,7 +87,7 @@ class StrictSAST(Optimizer):
 
     def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
         num_nodes = self.ecc.get_num_nodes()
-        self.preserved_mapping_level = preserve_mapping_level
+        self.preserve_mapping_level = preserve_mapping_level
 
         if "workload_slack" in last_round_results:
             for u in range(num_nodes):
@@ -390,15 +390,15 @@ class StrictSAST(Optimizer):
             t_id = self.task_graph.tasks[old_mapping["task"]]
             sorted_group_frequency_list = node.get_required_energy_on_different_groups_and_frequencies(t_id)
 
-            if self.preserved_mapping_level == PreserveMappingLevel.CORE or self.preserved_mapping_level == PreserveMappingLevel.DVFS:
+            if self.preserve_mapping_level == PreserveMappingLevel.CORE or self.preserve_mapping_level == PreserveMappingLevel.DVFS:
                 if self.task_mapping.iloc[j]["task"] in self.last_round_mapped_tasks:
                     acceptable_groups = []
                     for ik in sorted_group_frequency_list:
                         ik_arr = ik.split("-")
-                        if self.preserved_mapping_level == PreserveMappingLevel.CORE:
+                        if self.preserve_mapping_level == PreserveMappingLevel.CORE:
                             if int(ik_arr[0]) == current_core_group:
                                 acceptable_groups.append(ik)
-                        elif self.preserved_mapping_level == PreserveMappingLevel.DVFS:
+                        elif self.preserve_mapping_level == PreserveMappingLevel.DVFS:
                             break
                     sorted_group_frequency_list = acceptable_groups
 

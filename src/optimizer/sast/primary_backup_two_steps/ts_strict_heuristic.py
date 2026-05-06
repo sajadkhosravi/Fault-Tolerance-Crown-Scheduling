@@ -419,15 +419,15 @@ class TwoStepsStrictSAST(Optimizer):
             t_id = self.task_graph.tasks[old_mapping["task"]]
             sorted_group_frequency_list = node.get_required_energy_on_different_groups_and_frequencies(t_id)
 
-            if self.preserved_mapping_level == PreserveMappingLevel.CORE or self.preserved_mapping_level == PreserveMappingLevel.DVFS:
+            if self.preserve_mapping_level == PreserveMappingLevel.CORE or self.preserve_mapping_level == PreserveMappingLevel.DVFS:
                 if self.task_mapping.iloc[j]["task"] in self.last_round_mapped_tasks:
                     acceptable_groups = []
                     for ik in sorted_group_frequency_list:
                         ik_arr = ik.split("-")
-                        if self.preserved_mapping_level == PreserveMappingLevel.CORE:
+                        if self.preserve_mapping_level == PreserveMappingLevel.CORE:
                             if int(ik_arr[0]) == current_core_group:
                                 acceptable_groups.append(ik)
-                        elif self.preserved_mapping_level == PreserveMappingLevel.DVFS:
+                        elif self.preserve_mapping_level == PreserveMappingLevel.DVFS:
                             break
                     sorted_group_frequency_list = acceptable_groups
 
