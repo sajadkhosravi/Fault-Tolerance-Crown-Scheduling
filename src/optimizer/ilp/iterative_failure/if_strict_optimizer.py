@@ -502,7 +502,7 @@ class StrictOptimizer(Optimizer):
     def get_objective_function(self):
         # Objective function: energy
         objective = grb.quicksum(
-            self.ecc.nodes[u].get_base_power() * self.z_vars[u] for u in self.set_U
+            self.ecc.nodes[u].get_base_power() * self.z_vars[u] * self.deadline for u in self.set_U
         )
         objective += grb.quicksum(
             self.ecc.nodes[u].get_task_energy(
@@ -512,7 +512,7 @@ class StrictOptimizer(Optimizer):
                 self.task_graph.tasks[j].type,
                 k,
             )
-            * self.x_vars[j, r, u, i, k] / self.deadline
+            * self.x_vars[j, r, u, i, k]
             for u in self.set_U
             for i in self.sets_I[u]
             for j in self.set_J
@@ -521,7 +521,7 @@ class StrictOptimizer(Optimizer):
         )
         objective += grb.quicksum(
             self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
-            * self.y_vars[u, v, s, r, d, rdash] / self.deadline
+            * self.y_vars[u, v, s, r, d, rdash]
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])

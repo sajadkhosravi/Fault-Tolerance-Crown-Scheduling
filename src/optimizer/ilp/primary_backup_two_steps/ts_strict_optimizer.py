@@ -589,12 +589,12 @@ class TwoStepsStrictOptimizer(Optimizer):
     def get_objective_function(self):
         # Objective function: energy
         objective = grb.quicksum(
-            self.ecc.nodes[u].get_base_power() * self.z_vars[u] for u in self.set_U
+            self.ecc.nodes[u].get_base_power() * self.z_vars[u] * self.deadline for u in self.set_U
         )
         # Consider communication energy for both primary and backup tasks
         objective += grb.quicksum(
             self.ecc.get_comm_energy(u, v, self.task_graph.edges[(s, d)].weight)
-            * self.y_vars[u, v, s, r, d, rdash] / self.deadline
+            * self.y_vars[u, v, s, r, d, rdash]
             for u, v in self.ecc.network_links
             for s, d in self.task_graph.edges
             for r in range(self.set_R[s])
@@ -618,7 +618,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                 self.task_graph.tasks[j].type,
                 k,
             )
-            * self.x_vars[j, 0, u, i, k] / self.deadline
+            * self.x_vars[j, 0, u, i, k]
             for u in self.set_U
             for i in self.sets_I[u]
             for j in self.set_J
@@ -637,7 +637,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                             k,
                         )
                         * self.x_vars[j, r, u, i, k]
-                        * (self.ecc.nodes[u].failure_rate ** r) / self.deadline
+                        * (self.ecc.nodes[u].failure_rate ** r)
                         for u in self.set_U
                         for i in self.sets_I[u]
                         for k in self.sets_K[u]
