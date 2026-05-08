@@ -77,7 +77,7 @@ class RDTestCase(TestCase):
                 "task_graph": [
                     {
                         "path": self.data_path + "{GRAPH_SIZE}_graph_{G_ID}.graphml".format(G_ID=self.graph_instance_id, GRAPH_SIZE=self.graph_size),
-                        "instances": 1 if self.graph_type == "random" else 4,
+                        "instances": 1,
                     },
                 ],
             }
