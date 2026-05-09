@@ -406,14 +406,18 @@ class StrictSAST(Optimizer):
                 acceptable_groups = []
                 for ik in sorted_group_frequency_list:
                     ik_arr = ik.split("-")
+                    dvfs_limit = False
                     for island_id in range(len(dvfs_island_groups)):
                         if int(ik_arr[0]) in dvfs_island_groups[island_id]:
+                            dvfs_limit = True
                             if int(ik_arr[1]) == self.active_dvfs_on_islands[node.id][island_id]:
                                 acceptable_groups.append(ik)
                             elif self.active_dvfs_on_islands[node.id][island_id] == -1:
                                 acceptable_groups.append(ik)
-                        else:
-                            continue
+
+                    if not dvfs_limit:
+                        acceptable_groups.append(ik)
+
                 sorted_group_frequency_list = acceptable_groups
 
             if len(sorted_group_frequency_list) == 0:
