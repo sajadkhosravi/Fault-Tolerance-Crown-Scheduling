@@ -35,9 +35,9 @@ class OneStepStrictSAST(Optimizer):
     def get_node_available_incoming_links_volume(self, node, src_layer_idx):
         return self.incoming_channel_slack[node][src_layer_idx]
 
-    def get_predecessor_tasks_mapping_info(self, t_id):
+    def get_predecessor_tasks_mapping_info(self, t_id, only_primary=False):
         predecessors = self.task_graph.get_predecessor_tasks(t_id)
-        return self.task_mapping.loc[self.task_mapping["task"].isin(predecessors)]
+        return self.task_mapping.loc[self.task_mapping["task"].isin(predecessors) & (self.task_mapping["replica"] == 0 if only_primary else True)]
 
     def is_ready_to_map(self, t_id, predecessors_mapping_info):
         predecessors = self.task_graph.get_predecessor_tasks(t_id)
@@ -45,15 +45,16 @@ class OneStepStrictSAST(Optimizer):
 
     def is_mapped(self, t_id):
         mapping_info = self.task_mapping[self.task_mapping["task"] == t_id]
-        if len(mapping_info) > 0 and self.ecc.nodes[mapping_info.iloc[0]["node"]].layer == "EDGE":
-            if len(mapping_info) == self.replicas:
-                for i in range(self.replicas):
-                    if not mapping_info.iloc[i]["is_mapped"]:
-                        return False
-                return True
+        if mapping_info.empty:
             return False
-        else:
-            return len(mapping_info) > 0 and mapping_info.iloc[0]["is_mapped"]
+
+        primary_task_info = mapping_info[mapping_info["replica"] == 0].iloc[0]
+        is_edge_task = self.ecc.nodes[primary_task_info["node"]].layer == "EDGE"
+
+        if is_edge_task:
+            return len(mapping_info) == self.replicas and mapping_info["is_mapped"].all()
+
+        return bool(mapping_info.iloc[0]["is_mapped"])
 
     def get_core_groups_sorted(self, node, max_width):
         needed_cores = max_width
@@ -329,7 +330,7 @@ class OneStepStrictSAST(Optimizer):
 
             successor_tasks = self.task_graph.get_successor_tasks(current_task_id)
             for suc_tasks in successor_tasks:
-                predecessors_mapping_info = self.get_predecessor_tasks_mapping_info(suc_tasks)
+                predecessors_mapping_info = self.get_predecessor_tasks_mapping_info(suc_tasks, only_primary=True)
                 if self.is_ready_to_map(suc_tasks, predecessors_mapping_info):
                     q.put(suc_tasks)
 
