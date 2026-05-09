@@ -166,10 +166,12 @@ class Node:
     def groups_with_same_dvfs_island(self):
         group_islands = []
         for island in self.dvfs_islands:
-            groups = set()
+            groups = []
             for proc in island:
-                groups.update(self.get_groups(proc))
-            group_islands.append(sorted(groups))
+                groups.append(self.get_groups(proc))
+            common = set(groups[0]).intersection(*groups[1:])
+            result = [x for row in groups for x in row if x not in common]
+            group_islands.append(sorted(set(result)))
 
         if len(group_islands) > 1:
             common = set.intersection(*[set(subarray) for subarray in group_islands])

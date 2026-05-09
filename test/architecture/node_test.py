@@ -280,10 +280,10 @@ def test_get_child_core_groups_cloud():
 
 def test_get_group_islands():
     node = create_node("DEVICE")
-    assert node.groups_with_same_dvfs_island() == [[1, 2, 3, 4, 5, 6, 7]]
+    assert node.groups_with_same_dvfs_island() == [[2, 3, 4, 5, 6, 7]]
 
     node = create_node("EDGE")
-    assert node.groups_with_same_dvfs_island() == [[2, 3, 5, 6, 7, 8], [4, 9, 10]]
+    assert node.groups_with_same_dvfs_island() == [[2, 3, 5, 6, 7, 8], [9, 10]]
 
     node = create_node("CLOUD")
     assert node.groups_with_same_dvfs_island() == []
