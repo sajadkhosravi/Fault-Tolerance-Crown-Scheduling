@@ -472,14 +472,14 @@ class OneStepStrictOptimizer(Optimizer):
                                 self.f_vars[u, i, k],
                                 name="constraint_islands_not_selected_dvfs_{0}_{1}_{2}".format(u, i, k),
                             )
-                            self.opt_model.addConstr(
-                                grb.quicksum(
-                                    self.f_vars[u, i, kdash]
-                                    for kdash in self.sets_K[u]
-                                ) <=
-                                len(self.sets_K[u]) - 1,
-                                name="constraint_select_same_dvfs_for_an_island_{0}_{1}".format(u, i),
-                            )
+                        self.opt_model.addConstr(
+                            grb.quicksum(
+                                self.f_vars[u, i, kdash]
+                                for kdash in self.sets_K[u]
+                            ) <=
+                            len(self.sets_K[u]) - 1,
+                            name="constraint_select_same_dvfs_for_an_island_{0}_{1}".format(u, i),
+                        )
 
     def set_constraints(self):
         self.set_src_sink_constraints()
