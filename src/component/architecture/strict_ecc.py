@@ -1,6 +1,6 @@
 from src.component.architecture.node import Node
 from src.component.architecture.node_status import Status as NodeStatus
-
+import pandas as pd
 
 class StrictECC:
     def __init__(self, resources):
@@ -26,12 +26,34 @@ class StrictECC:
         self.download_bandwidth_cloud = resources["communication_resources"]["download_bandwidth_cloud"]
         # =================================================
 
+        custom_data_path = "data/configs/motion_detection/"
+
+        motion_detection_task_types = ['md_camera', 'md_combine', 'md_displacement', 'md_greyscale', 'md_mean', 'md_sobelh', 'md_sobelv', 'md_spatial', 'md_temporal', 'md_write']
+
+        self.custom_run_time_data = {
+            "DEVICE": {},
+            "EDGE": {},
+            "CLOUD": {},
+        }
+        self.custom_energy_data = {
+            "DEVICE": {},
+            "EDGE": {},
+            "CLOUD": {},
+        }
+
+        for layer in ["DEVICE", "EDGE", "CLOUD"]:
+            for ttype in motion_detection_task_types:
+                if layer != "DEVICE" and ttype == "md_camera":
+                    continue
+                self.custom_run_time_data[layer][ttype] = pd.read_csv(f'{custom_data_path}task_runtimes_{layer}_{ttype}.csv')
+                self.custom_energy_data[layer][ttype] = pd.read_csv(f'{custom_data_path}powers_approx_{layer}_{ttype}.csv')
+
     def add_multiple_nodes(self, nodes, symmetric_level=1):
         n_id = len(self.nodes)
         for node_layer in nodes:
             if nodes[node_layer]["type"] == "ADD":
                 for i in range(nodes[node_layer]["count"]):
-                    self.nodes.append(Node(n_id, node_layer + str(i), node_layer, self.layers.index(node_layer), self.nodes_spec[node_layer], symmetric_level))
+                    self.nodes.append(Node(n_id, node_layer + str(i), node_layer, self.layers.index(node_layer), self.nodes_spec[node_layer], symmetric_level, self.custom_run_time_data[node_layer], self.custom_energy_data[node_layer]))
                     self.nodes_layers_mapping[node_layer].append(n_id)
                     n_id += 1
                 if "frequency" in nodes[node_layer] and len(nodes[node_layer]["frequency"]) > 0:
@@ -142,7 +164,7 @@ class StrictECC:
             connected_nodes[self.nodes[n].layer_idx].append(n)
 
         return connected_nodes
-    
+
     def get_architecture(self):
         arch_list = []
         for link in self.network_links:
@@ -161,7 +183,7 @@ class StrictECC:
 
     def get_nodes_by_status(self, status):
         return [node.id for node in self.nodes if node.status == status]
-    
+
     def reset_nodes_status(self):
         for node in self.nodes:
             node.status = NodeStatus.ON

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns
+         http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">
+<!-- Created by igraph -->
+  <key id="v_workload" for="node" attr.name="workload" attr.type="double"/>
+  <key id="v_max_width" for="node" attr.name="max_width" attr.type="double"/>
+  <key id="v_task_type" for="node" attr.name="task_type" attr.type="string"/>
+  <key id="v_task_name" for="node" attr.name="task_name" attr.type="string"/>
+  <key id="v_instance" for="node" attr.name="instance" attr.type="double"/>
+  <key id="e_data_transfer" for="edge" attr.name="data_transfer" attr.type="double"/>
+  <graph id="G" edgedefault="directed">
+    <node id="n0">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_camera</data>
+      <data key="v_task_name">read_camera</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n1">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_greyscale</data>
+      <data key="v_task_name">grayscale</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n2">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_mean</data>
+      <data key="v_task_name">mean</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n3">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_combine</data>
+      <data key="v_task_name">combine</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n4">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_sobelh</data>
+      <data key="v_task_name">sobelh</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n5">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_sobelv</data>
+      <data key="v_task_name">sobelv</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n6">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_temporal</data>
+      <data key="v_task_name">temporal</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n7">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_spatial</data>
+      <data key="v_task_name">spatial</data>
+      <data key="v_instance">0</data>
+    </node>
+     <node id="n8">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_displacement</data>
+      <data key="v_task_name">displacement</data>
+      <data key="v_instance">0</data>
+    </node>
+    <node id="n9">
+      <data key="v_workload">1</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">md_write</data>
+      <data key="v_task_name">write</data>
+      <data key="v_instance">0</data>
+    </node>
+    <edge source="n0" target="n1">
+      <data key="e_data_transfer">18.6624</data>
+    </edge>
+    <edge source="n1" target="n2">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n1" target="n3">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n3" target="n4">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n3" target="n5">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n4" target="n7">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n5" target="n7">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n2" target="n6">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n6" target="n8">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n7" target="n8">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+    <edge source="n8" target="n9">
+      <data key="e_data_transfer">6.2208</data>
+    </edge>
+  </graph>
+</graphml>

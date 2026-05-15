@@ -1,7 +1,10 @@
+import sys
+
 from .node_status import Status as NodeStatus
+import pandas as pd
 
 class Node:
-    def __init__(self, n_id=-1, name="", layer="", layer_idx=-1, spec=None, symmetric_level=1):
+    def __init__(self, n_id=-1, name="", layer="", layer_idx=-1, spec=None, symmetric_level=1, custom_run_time_data=pd.DataFrame(), custom_energy_data=pd.DataFrame()):
         self.id = n_id
         self.name = name
         self.type = spec["type"]
@@ -26,6 +29,9 @@ class Node:
         self.buddy = -1
         for crown_layer in self.crown_layers:
             self.num_core_groups += crown_layer
+
+        self.custom_run_time_data = custom_run_time_data
+        self.custom_energy_data = custom_energy_data
 
     def get_base_power(self):
         return self.powers["BASE"][0]
@@ -62,14 +68,31 @@ class Node:
         return -1
 
     def get_task_runtime(self, group, workload, max_width, task_type, freq_lvl):
+        if "md_" in task_type:
+            return self.get_custom_task_runtime(group, task_type, freq_lvl)
         freq = self.frequencies[freq_lvl]
         procs_alloc = self.get_group_width(group)
         return (workload * self.execution_time_multipliers[task_type]) / (
                 freq * procs_alloc * self.par_eff(max_width, procs_alloc))
 
+    def get_custom_task_runtime(self, group, task_type, freq_lvl):
+        if task_type == "md_camera" and self.layer != "DEVICE":
+            return 10**6
+        procs_alloc = self.get_group_width(group)
+        row = self.custom_run_time_data[task_type].loc[(self.custom_run_time_data[task_type]["active cores"] == procs_alloc)].iloc[freq_lvl]
+        return row["runtime (ms)"] / 1000
+
     def get_task_energy(self, group, workload, max_width, task_type, freq_lvl):
+        if "md_" in task_type:
+            return self.get_custom_task_energy(group, task_type, freq_lvl)
         runtime = self.get_task_runtime(group, workload, max_width, task_type, freq_lvl)
         return runtime * self.powers[task_type][freq_lvl] * self.get_group_width(group)
+
+    def get_custom_task_energy(self, group, task_type, freq_lvl):
+        if task_type == "md_camera" and self.layer != "DEVICE":
+            return 10**6
+        row = self.custom_energy_data[task_type].iloc[freq_lvl]
+        return row["per-core power (W)"] * self.get_group_width(group)
 
     def get_groups_with_specific_width(self, width):
         if width > self.cores:

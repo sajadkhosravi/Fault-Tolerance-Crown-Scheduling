@@ -34,6 +34,8 @@ class Optimizer:
         pass
 
     def set_deadline(self, coeff, symmetric_level=1, preset_deadline=0.0):
+        cloud_custom_run_time_data = pd.read_csv("data/configs/motion_detection/task_runtimes_CLOUD.csv")
+        device_custom_run_time_data = pd.read_csv("data/configs/motion_detection/task_runtimes_DEVICE.csv")
         if preset_deadline != 0:
             # Keep deadline same as other rounds.
             self.deadline = preset_deadline
@@ -43,10 +45,27 @@ class Optimizer:
         device_cores = self.ecc.nodes_spec["DEVICE"]["cores"]
         cloud_cores = self.ecc.nodes_spec["CLOUD"]["cores"]
         total_workload = self.task_graph.get_total_workload()
-        lower_bound = total_workload / \
-            (cloud_cores * self.ecc.nodes_spec["CLOUD"]["frequencies"][-1])
-        upper_bound = total_workload / \
-            (1 * self.ecc.nodes_spec["DEVICE"]["frequencies"][0])
+
+        if "md_" in self.task_graph.tasks[0].type:
+            lower_bound = 0
+            upper_bound = 0
+            for task in self.task_graph.tasks:
+                upper_mask = (device_custom_run_time_data["workload"] == task.type) & (device_custom_run_time_data["active cores"] == 1)
+                lower_mask = (cloud_custom_run_time_data["workload"] == task.type) & (cloud_custom_run_time_data["active cores"] == cloud_cores)
+                camera_lower_mask = (device_custom_run_time_data["workload"] == task.type) & (device_custom_run_time_data["active cores"] == device_cores)
+                if task.type == "md_camera":
+                    lower_bound += device_custom_run_time_data.loc[upper_mask].iloc[len(self.ecc.nodes_spec["DEVICE"]["frequencies"]) - 1]["runtime (ms)"] / 1000
+                    upper_bound += device_custom_run_time_data.loc[camera_lower_mask].iloc[0]["runtime (ms)"]/ 1000
+                else:
+                    lower_bound += cloud_custom_run_time_data.loc[lower_mask].iloc[len(self.ecc.nodes_spec["CLOUD"]["frequencies"]) - 1]["runtime (ms)"]/ 1000
+                    upper_bound += device_custom_run_time_data.loc[upper_mask].iloc[0]["runtime (ms)"]/ 1000
+
+        else:
+            lower_bound = total_workload / \
+                (cloud_cores * self.ecc.nodes_spec["CLOUD"]["frequencies"][-1])
+            upper_bound = total_workload / \
+                (1 * self.ecc.nodes_spec["DEVICE"]["frequencies"][0])
+
         computation_deadline = (lower_bound + upper_bound) / 2
 
         # STEP2: Calculate required time for communication all input data between devices and cloud.

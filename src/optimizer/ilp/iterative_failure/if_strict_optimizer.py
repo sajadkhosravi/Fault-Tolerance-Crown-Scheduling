@@ -539,12 +539,17 @@ class StrictOptimizer(Optimizer):
         return objective
 
     def optimize(self):
+        s1_time = time.perf_counter()
         self.set_constraints()
+        s2_time = time.perf_counter()
+        print("Set constraints time: {0}".format(s2_time - s1_time))
+
         objective = self.get_objective_function()
 
         self.opt_model.ModelSense = grb.GRB.MINIMIZE
         self.opt_model.setObjective(objective)
 
+        print("Start......")
         start_time = time.perf_counter()
         self.opt_model.optimize()
         end_time = time.perf_counter()

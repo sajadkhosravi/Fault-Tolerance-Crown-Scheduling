@@ -1,0 +1,86 @@
+from data.test_cases.test_case import TestCase
+
+
+class MDTestCase(TestCase):
+    def __init__(self, deadline, method, method_type, backup, timestamp, preserve_mapping_level):
+        id = "motion_detection_medium_env_two_steps"
+        data_path = "./data/workflows/motion_detection/"
+        env_type = "STRICT"
+        size = "MEDIUM"
+        output_dir = (
+            "./output/motion_detection/{DEADLINE}/{SIZE}/{ENV_TYPE}_{METHOD}/{METHOD_TYPE}/{TIME}/"
+        )
+        super().__init__(
+            id,
+            data_path,
+            env_type,
+            size,
+            deadline,
+            method,
+            method_type,
+            backup,
+            output_dir,
+            timestamp,
+            preserve_mapping_level
+        )
+
+    def get_sys_arch(self):
+        return {
+            "env_type": self.env_type,
+            "nodes": {
+                "CLOUD": {"count": 1, "type": "ADD"},
+                "EDGE": {"count": 4, "type": "ADD"},
+                "DEVICE": {"count": 8, "type": "ADD"},
+            },
+            "links": [
+                # EDGE -> CLOUD
+                ("E0", "C0"),
+                ("E1", "C0"),
+                ("E2", "C0"),
+                ("E3", "C0"),
+                # DEVICE -> EDGE
+                ("D0", "E0"),
+                ("D1", "E0"),
+                ("D2", "E0"),
+                ("D3", "E0"),
+                ("D4", "E0"),
+                ("D5", "E0"),
+
+                ("D0", "E1"),
+                ("D1", "E1"),
+                ("D2", "E1"),
+                ("D3", "E1"),
+                ("D6", "E1"),
+                ("D7", "E1"),
+
+                ("D0", "E2"),
+                ("D1", "E2"),
+                ("D4", "E2"),
+                ("D5", "E2"),
+                ("D6", "E2"),
+                ("D7", "E2"),
+
+                ("D2", "E3"),
+                ("D3", "E3"),
+                ("D4", "E3"),
+                ("D5", "E3"),
+                ("D6", "E3"),
+                ("D7", "E3"),
+            ],
+        }
+
+    def get_steps(self):
+        return [
+            {
+                "name": "PRIMARY_MAPPING",
+                "task_graph": [
+                    {
+                        "path": self.data_path + "motion_detection.graphml",
+                        "instances": 8,
+                    },
+                ],
+            },
+            {
+                "name": "BACKUP_MAPPING",
+            },
+        ]
