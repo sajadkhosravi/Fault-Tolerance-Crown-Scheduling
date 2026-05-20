@@ -82,37 +82,37 @@
       <data key="v_instance">0</data>
     </node>
     <edge source="n0" target="n1">
-      <data key="e_data_transfer">18.6624</data>
+      <data key="e_data_transfer">3.456</data>
     </edge>
     <edge source="n1" target="n2">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
     <edge source="n1" target="n3">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
     <edge source="n3" target="n4">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
     <edge source="n3" target="n5">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
     <edge source="n4" target="n7">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
     <edge source="n5" target="n7">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
     <edge source="n2" target="n6">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
     <edge source="n6" target="n8">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">4.608</data>
     </edge>
     <edge source="n7" target="n8">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">4.608</data>
     </edge>
     <edge source="n8" target="n9">
-      <data key="e_data_transfer">6.2208</data>
+      <data key="e_data_transfer">1.152</data>
     </edge>
   </graph>
 </graphml>
