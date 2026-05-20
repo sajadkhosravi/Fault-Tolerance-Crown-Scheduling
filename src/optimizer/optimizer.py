@@ -49,16 +49,15 @@ class Optimizer:
         if "md_" in self.task_graph.tasks[0].type:
             lower_bound = 0
             upper_bound = 0
+            device = self.ecc.nodes[self.ecc.get_node_ids_by_layer("DEVICE")[0]]
+            cloud = self.ecc.nodes[self.ecc.get_node_ids_by_layer("CLOUD")[0]]
             for task in self.task_graph.tasks:
-                upper_mask = (device_custom_run_time_data["workload"] == task.type) & (device_custom_run_time_data["active cores"] == 1)
-                lower_mask = (cloud_custom_run_time_data["workload"] == task.type) & (cloud_custom_run_time_data["active cores"] == cloud_cores)
-                camera_lower_mask = (device_custom_run_time_data["workload"] == task.type) & (device_custom_run_time_data["active cores"] == device_cores)
                 if task.type == "md_camera":
-                    lower_bound += device_custom_run_time_data.loc[upper_mask].iloc[len(self.ecc.nodes_spec["DEVICE"]["frequencies"]) - 1]["runtime (ms)"] / 1000
-                    upper_bound += device_custom_run_time_data.loc[camera_lower_mask].iloc[0]["runtime (ms)"]/ 1000
+                    lower_bound += device.get_custom_task_runtime(1, task.type, len(self.ecc.nodes_spec["DEVICE"]["frequencies"]) - 1)
+                    upper_bound += device.get_custom_task_runtime(4, task.type, 0)
                 else:
-                    lower_bound += cloud_custom_run_time_data.loc[lower_mask].iloc[len(self.ecc.nodes_spec["CLOUD"]["frequencies"]) - 1]["runtime (ms)"]/ 1000
-                    upper_bound += device_custom_run_time_data.loc[upper_mask].iloc[0]["runtime (ms)"]/ 1000
+                    lower_bound += cloud.get_custom_task_runtime(1, task.type, len(self.ecc.nodes_spec["CLOUD"]["frequencies"]) - 1)
+                    upper_bound += cloud.get_custom_task_runtime(10, task.type, 0)
 
         else:
             lower_bound = total_workload / \
