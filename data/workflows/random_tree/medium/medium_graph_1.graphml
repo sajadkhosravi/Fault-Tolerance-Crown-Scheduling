@@ -13,7 +13,7 @@
   <key id="e_data_transfer" for="edge" attr.name="data_transfer" attr.type="double"/>
   <graph id="G" edgedefault="directed">
     <node id="n0">
-      <data key="v_workload">3.5263</data>
+      <data key="v_workload">2.8856</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T0</data>
@@ -21,7 +21,7 @@
       <data key="v_level">0</data>
     </node>
     <node id="n1">
-      <data key="v_workload">1.0104</data>
+      <data key="v_workload">4.3298</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T1</data>
@@ -29,7 +29,7 @@
       <data key="v_level">0</data>
     </node>
     <node id="n2">
-      <data key="v_workload">8.4276</data>
+      <data key="v_workload">4.8012</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T2</data>
@@ -37,7 +37,7 @@
       <data key="v_level">0</data>
     </node>
     <node id="n3">
-      <data key="v_workload">1.7066</data>
+      <data key="v_workload">2.2967</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T3</data>
@@ -45,7 +45,7 @@
       <data key="v_level">0</data>
     </node>
     <node id="n4">
-      <data key="v_workload">3.3772</data>
+      <data key="v_workload">4.0599</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T4</data>
@@ -53,7 +53,7 @@
       <data key="v_level">0</data>
     </node>
     <node id="n5">
-      <data key="v_workload">2.6835</data>
+      <data key="v_workload">8.608</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T5</data>
@@ -61,7 +61,7 @@
       <data key="v_level">0</data>
     </node>
     <node id="n6">
-      <data key="v_workload">2.8967</data>
+      <data key="v_workload">6.2822</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T6</data>
@@ -69,7 +69,7 @@
       <data key="v_level">0</data>
     </node>
     <node id="n7">
-      <data key="v_workload">1.8199</data>
+      <data key="v_workload">6.4465</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T7</data>
@@ -77,102 +77,102 @@
       <data key="v_level">0</data>
     </node>
     <node id="n8">
-      <data key="v_workload">138.303</data>
+      <data key="v_workload">167.8186</data>
       <data key="v_max_width">1024</data>
-      <data key="v_task_type">MATMUL</data>
+      <data key="v_task_type">BRANCH</data>
       <data key="v_task_name">T8</data>
       <data key="v_instance">0</data>
       <data key="v_level">1</data>
     </node>
     <node id="n9">
-      <data key="v_workload">88.8842</data>
+      <data key="v_workload">90.3924</data>
       <data key="v_max_width">1024</data>
-      <data key="v_task_type">MATMUL</data>
+      <data key="v_task_type">FMULT</data>
       <data key="v_task_name">T9</data>
       <data key="v_instance">0</data>
       <data key="v_level">1</data>
     </node>
     <node id="n10">
-      <data key="v_workload">127.847</data>
+      <data key="v_workload">99.758</data>
       <data key="v_max_width">1024</data>
-      <data key="v_task_type">FMULT</data>
+      <data key="v_task_type">MATMUL</data>
       <data key="v_task_name">T10</data>
-      <data key="v_instance">0</data>
-      <data key="v_level">1</data>
-    </node>
-    <node id="n11">
-      <data key="v_workload">42.0502</data>
-      <data key="v_max_width">1024</data>
-      <data key="v_task_type">BRANCH</data>
-      <data key="v_task_name">T11</data>
       <data key="v_instance">0</data>
       <data key="v_level">2</data>
     </node>
+    <node id="n11">
+      <data key="v_workload">68.4984</data>
+      <data key="v_max_width">1024</data>
+      <data key="v_task_type">MATMUL</data>
+      <data key="v_task_name">T11</data>
+      <data key="v_instance">0</data>
+      <data key="v_level">1</data>
+    </node>
     <node id="n12">
-      <data key="v_workload">133.998</data>
+      <data key="v_workload">96.1808</data>
       <data key="v_max_width">1024</data>
       <data key="v_task_type">FMULT</data>
       <data key="v_task_name">T12</data>
       <data key="v_instance">0</data>
-      <data key="v_level">1</data>
+      <data key="v_level">2</data>
     </node>
     <node id="n13">
-      <data key="v_workload">61.4246</data>
+      <data key="v_workload">196.7123</data>
       <data key="v_max_width">1024</data>
-      <data key="v_task_type">BRANCH</data>
+      <data key="v_task_type">MATMUL</data>
       <data key="v_task_name">T13</data>
       <data key="v_instance">0</data>
-      <data key="v_level">3</data>
+      <data key="v_level">1</data>
     </node>
     <node id="n14">
-      <data key="v_workload">9.3243</data>
+      <data key="v_workload">3.2748</data>
       <data key="v_max_width">1</data>
       <data key="v_task_type">MEMORY</data>
       <data key="v_task_name">T14</data>
       <data key="v_instance">0</data>
-      <data key="v_level">4</data>
+      <data key="v_level">3</data>
     </node>
     <edge source="n0" target="n8">
-      <data key="e_data_transfer">10.144</data>
+      <data key="e_data_transfer">9.7854</data>
     </edge>
     <edge source="n1" target="n9">
-      <data key="e_data_transfer">18.5779</data>
+      <data key="e_data_transfer">18.0104</data>
+    </edge>
+    <edge source="n5" target="n10">
+      <data key="e_data_transfer">19.765</data>
+    </edge>
+    <edge source="n9" target="n10">
+      <data key="e_data_transfer">11.9504</data>
     </edge>
     <edge source="n2" target="n10">
-      <data key="e_data_transfer">3.0676</data>
+      <data key="e_data_transfer">2.9145</data>
     </edge>
-    <edge source="n8" target="n11">
-      <data key="e_data_transfer">8.9054</data>
+    <edge source="n3" target="n11">
+      <data key="e_data_transfer">2.8666</data>
     </edge>
-    <edge source="n5" target="n11">
-      <data key="e_data_transfer">2.9073</data>
+    <edge source="n6" target="n12">
+      <data key="e_data_transfer">10.7152</data>
     </edge>
-    <edge source="n10" target="n11">
-      <data key="e_data_transfer">8.8742</data>
-    </edge>
-    <edge source="n9" target="n11">
-      <data key="e_data_transfer">11.5123</data>
-    </edge>
-    <edge source="n6" target="n11">
-      <data key="e_data_transfer">10.5306</data>
-    </edge>
-    <edge source="n4" target="n12">
-      <data key="e_data_transfer">18.9418</data>
-    </edge>
-    <edge source="n3" target="n12">
-      <data key="e_data_transfer">6.8929</data>
+    <edge source="n8" target="n12">
+      <data key="e_data_transfer">19.916</data>
     </edge>
     <edge source="n7" target="n12">
-      <data key="e_data_transfer">2.4737</data>
+      <data key="e_data_transfer">15.581</data>
     </edge>
-    <edge source="n12" target="n13">
-      <data key="e_data_transfer">7.9996</data>
+    <edge source="n4" target="n13">
+      <data key="e_data_transfer">9.6836</data>
     </edge>
-    <edge source="n11" target="n13">
-      <data key="e_data_transfer">16.6208</data>
+    <edge source="n10" target="n14">
+      <data key="e_data_transfer">3.3229</data>
+    </edge>
+    <edge source="n11" target="n14">
+      <data key="e_data_transfer">12.3081</data>
+    </edge>
+    <edge source="n12" target="n14">
+      <data key="e_data_transfer">1.5784</data>
     </edge>
     <edge source="n13" target="n14">
-      <data key="e_data_transfer">18.3812</data>
+      <data key="e_data_transfer">3.2938</data>
     </edge>
   </graph>
 </graphml>
