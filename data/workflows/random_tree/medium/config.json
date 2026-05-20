@@ -59,7 +59,7 @@
     "max_width_pow2": false
   },
   "edge_probability": 0.001,
-  "num_graphs": 20,
+  "num_graphs": 40,
   "instances_per_graph": 1,
   "in_degree_min": 1,
   "in_degree_max": 3,
