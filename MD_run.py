@@ -1,7 +1,10 @@
 from data.configs.optimizer_config import CONFIG
-from data.test_cases.MD.iterative_failure.medium_strict_env import MDTestCase as IterativeStrictMediumSDETestCase
-from data.test_cases.MD.primary_backup_two_steps.medium_strict_env import MDTestCase as PBTSStrictMediumSDETestCase
-from data.test_cases.MD.primary_backup_one_step.medium_strict_env import MDTestCase as PBOSStrictMediumSDETestCase
+from data.test_cases.MD.iterative_failure.medium_strict_env import MDTestCase as IterativeStrictMediumMDTestCase
+from data.test_cases.MD.primary_backup_two_steps.medium_strict_env import MDTestCase as PBTSStrictMediumMDTestCase
+from data.test_cases.MD.primary_backup_one_step.medium_strict_env import MDTestCase as PBOSStrictMediumMDTestCase
+from data.test_cases.MD.primary_backup_two_steps.medium_relaxed_env import MDTestCase as PBTSRelaxedMediumMDTestCase
+from data.test_cases.MD.primary_backup_one_step.medium_relaxed_env import MDTestCase as PBOSRelaxedMediumMDTestCase
+from data.test_cases.MD.iterative_failure.medium_relaxed_env import MDTestCase as IterativeRelaxedMediumMDTestCase
 from src.optimizer.optimizer_enums import Algorithm, EnvironmentSize, EnvironmentType, MappingLevel, Method
 from src.runner import Runner
 
@@ -44,18 +47,27 @@ def load_test_case(env_type, env_size, deadline, method, method_type, backup=0, 
     test_cases = {
         "ITERATIVE_FAILURE": {
             "STRICT": {
-                "MEDIUM": IterativeStrictMediumSDETestCase,
+                "MEDIUM": IterativeStrictMediumMDTestCase,
+            },
+            "RELAXED": {
+                "MEDIUM": IterativeRelaxedMediumMDTestCase,
             }
         },
         "PRIMARY_BACKUP_TWO_STEPS": {
             "STRICT": {
-                "MEDIUM": PBTSStrictMediumSDETestCase,
+                "MEDIUM": PBTSStrictMediumMDTestCase,
             },
+            "RELAXED": {
+                "MEDIUM": PBTSRelaxedMediumMDTestCase,
+            }
         },
         "PRIMARY_BACKUP_ONE_STEP": {
             "STRICT": {
-                "MEDIUM": PBOSStrictMediumSDETestCase,
+                "MEDIUM": PBOSStrictMediumMDTestCase,
             },
+            "RELAXED": {
+                "MEDIUM": PBOSRelaxedMediumMDTestCase,
+            }
         },
     }
 

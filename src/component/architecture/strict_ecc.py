@@ -1,6 +1,7 @@
 from src.component.architecture.node import Node
 from src.component.architecture.node_status import Status as NodeStatus
 import pandas as pd
+import csv
 
 class StrictECC:
     def __init__(self, resources):
@@ -42,11 +43,38 @@ class StrictECC:
         }
 
         for layer in ["DEVICE", "EDGE", "CLOUD"]:
-            for ttype in motion_detection_task_types:
-                if layer != "DEVICE" and ttype == "md_camera":
-                    continue
-                self.custom_run_time_data[layer][ttype] = pd.read_csv(f'{custom_data_path}task_runtimes_{layer}_{ttype}.csv')
-                self.custom_energy_data[layer][ttype] = pd.read_csv(f'{custom_data_path}powers_approx_{layer}_{ttype}.csv')
+            dict = {}
+            FREQ_INDEX = {f: i for i, f in enumerate(self.nodes_spec[layer]["frequencies"])}
+            with open(f'{custom_data_path}task_runtimes_{layer}.csv', newline="") as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    if float(row["frequency(GHz)"]) not in FREQ_INDEX:
+                        continue
+                    # Some CSVs use floats like '1.0' for integer fields; parse safely
+                    key = (
+                        row["task_type"].strip(),
+                        int(row["active_cores"]),
+                        FREQ_INDEX[float(row["frequency(GHz)"])],
+                    )
+                    # runtime may be a float string, convert to float before scaling to seconds
+                    dict[key] = float(row["runtime (ms)"]) / 1000
+
+            self.custom_run_time_data[layer] = dict
+
+            dict = {}
+            with open(f'{custom_data_path}powers_approx_{layer}.csv', newline="") as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    if float(row["frequency(GHz)"]) not in FREQ_INDEX:
+                        continue
+                    key = (
+                        row["task_type"].strip(),
+                        FREQ_INDEX[float(row["frequency(GHz)"])],
+                    )
+                    # store as float for numeric computations
+                    dict[key] = float(row["per_core_power(W)"])
+
+            self.custom_energy_data[layer] = dict
 
     def add_multiple_nodes(self, nodes, symmetric_level=1):
         n_id = len(self.nodes)

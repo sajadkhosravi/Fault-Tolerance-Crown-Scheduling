@@ -79,8 +79,8 @@ class Node:
         if task_type == "md_camera" and self.layer != "DEVICE":
             return 10**6
         procs_alloc = self.get_group_width(group)
-        row = self.custom_run_time_data[task_type].loc[(self.custom_run_time_data[task_type]["active cores"] == procs_alloc)].iloc[freq_lvl]
-        return row["runtime (ms)"] / 1000
+        time = self.custom_run_time_data[(task_type, procs_alloc, freq_lvl)]
+        return time / 1000
 
     def get_task_energy(self, group, workload, max_width, task_type, freq_lvl):
         if "md_" in task_type:
@@ -91,8 +91,8 @@ class Node:
     def get_custom_task_energy(self, group, task_type, freq_lvl):
         if task_type == "md_camera" and self.layer != "DEVICE":
             return 10**6
-        row = self.custom_energy_data[task_type].iloc[freq_lvl]
-        return row["per-core power (W)"] * self.get_group_width(group)
+        power_per_core = self.custom_energy_data[(task_type, freq_lvl)]
+        return power_per_core * self.get_group_width(group)
 
     def get_groups_with_specific_width(self, width):
         if width > self.cores:

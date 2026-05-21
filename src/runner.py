@@ -39,7 +39,7 @@ class Runner:
         self.init_sys_arch = {}
         self.env_config = config["env"]
         ecc_config = {"STRICT": StrictECC, "RELAXED": RelaxedECC}
-        task_graph_config = {"STRICT": TaskGraph, "RELAXED": RelaxedTaskGraph}
+        task_graph_config = {"STRICT": TaskGraph, "RELAXED": TaskGraph} #TODO: Need to change to RelaxedTaskGraph for Journal Version.
 
         self.ecc = ecc_config[env_str](self.env_config)
         self.task_graph = task_graph_config[env_str]()
