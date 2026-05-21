@@ -154,9 +154,27 @@ class RelaxedOptimizer(StrictOptimizer):
                     name="constraint_download_bandwidth_cloud_{0}".format(u),
                 )
         for s, d in self.task_graph.edges:
-            for u in self.set_U:
-                for v in self.set_U:
-                    if (u, v) not in self.ecc.network_links and u != v:
+            for r in range(self.set_R[s]):
+                for rdash in range(self.set_R[d]):
+                    for u in self.set_U:
+                        for v in self.set_U:
+                            if (u, v) not in self.ecc.network_links and u != v:
+                                self.opt_model.addConstr(
+                                    grb.quicksum(
+                                        self.x_vars[s, r, u, i, k]
+                                        for i in self.sets_I[u]
+                                        for k in self.sets_K[u]
+                                    )
+                                    + grb.quicksum(
+                                        self.x_vars[d, rdash, v, idash, kdash]
+                                        for idash in self.sets_I[v]
+                                        for kdash in self.sets_K[v]
+                                    )
+                                    <= 1,
+                                    name="constraint_no_edge_mapping_without_link_{0}_{1}_{2}_{3}_{4}_{5}".format(
+                                        u, v, s, r, d, rdash
+                                    ),
+                                )
                         self.opt_model.addConstr(
                             grb.quicksum(
                                 self.x_vars[s, r, u, i, k]
@@ -164,29 +182,13 @@ class RelaxedOptimizer(StrictOptimizer):
                                 for k in self.sets_K[u]
                             )
                             + grb.quicksum(
-                                self.x_vars[d, rdash, v, idash, kdash]
-                                for idash in self.sets_I[v]
-                                for kdash in self.sets_K[v]
+                                self.x_vars[d, rdash, u, idash, kdash]
+                                for idash in self.sets_I[u]
+                                for kdash in self.sets_K[u]
                             )
-                            <= 1,
-                            name="constraint_no_edge_mapping_without_link_{0}_{1}_{2}_{3}_{4}_{5}".format(
-                                u, v, s, r, d, rdash
+                            - 1
+                            <= self.y_vars[u, u, s, r, d, rdash],
+                            name="constraint_same_node_edge_mapping_{0}_{1}_{2}_{3}_{4}_{5}".format(
+                                u, u, s, r, d, rdash
                             ),
                         )
-                self.opt_model.addConstr(
-                    grb.quicksum(
-                        self.x_vars[s, r, u, i, k]
-                        for i in self.sets_I[u]
-                        for k in self.sets_K[u]
-                    )
-                    + grb.quicksum(
-                        self.x_vars[d, rdash, u, idash, kdash]
-                        for idash in self.sets_I[u]
-                        for kdash in self.sets_K[u]
-                    )
-                    - 1
-                    <= self.y_vars[u, u, s, r, d, rdash],
-                    name="constraint_same_node_edge_mapping_{0}_{1}_{2}_{3}_{4}_{5}".format(
-                        u, u, s, r, d, rdash
-                    ),
-                )
