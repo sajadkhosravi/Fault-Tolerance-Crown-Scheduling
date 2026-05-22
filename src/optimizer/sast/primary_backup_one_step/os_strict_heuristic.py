@@ -165,7 +165,7 @@ class OneStepStrictSAST(Optimizer):
 
     def get_total_task_energy(self, src_node_ids, dest_node, src_tasks, dest_task, core_group):
         execution_energy = dest_node.get_task_runtime(core_group, dest_task.workload, dest_task.max_width,
-                                                      dest_task.type, -1)
+                                                      dest_task.type, len(dest_node.frequencies) - 1)
 
         comm_energy = 0
         for i in range(len(src_node_ids)):
@@ -236,7 +236,7 @@ class OneStepStrictSAST(Optimizer):
                 continue
             task = self.task_graph.tasks[t_id]
             core_groups = self.get_core_groups_sorted(cloud_node, task.max_width)
-            if self.assign(cloud_node, core_groups[0], task, pd.DataFrame(), -1):
+            if self.assign(cloud_node, core_groups[0], task, pd.DataFrame(), len(cloud_node.frequencies) - 1):
                 self.task_mapping.loc[len(self.task_mapping)] = [task.id, 0, cloud_id, core_groups[0],
                                                                  len(cloud_node.frequencies) - 1, True,
                                                                  task.instance]
