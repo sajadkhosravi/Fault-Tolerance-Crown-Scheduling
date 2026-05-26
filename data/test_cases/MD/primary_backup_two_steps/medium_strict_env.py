@@ -84,7 +84,7 @@ class MDTestCase(TestCase):
                 "task_graph": [
                     {
                         "path": self.data_path + "motion_detection.graphml",
-                        "instances": 1,
+                        "instances": 8,
                     },
                 ],
             },
