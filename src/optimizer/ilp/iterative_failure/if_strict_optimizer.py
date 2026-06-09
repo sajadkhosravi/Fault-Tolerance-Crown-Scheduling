@@ -488,7 +488,7 @@ class StrictOptimizer(Optimizer):
                             grb.quicksum(
                                 self.f_vars[u, i, kdash]
                                 for kdash in self.sets_K[u]
-                            ) <=
+                            ) == #TODO: Need to check =
                             len(self.sets_K[u]) - 1,
                             name="constraint_select_same_dvfs_for_an_island_{0}_{1}".format(u, i),
                         )

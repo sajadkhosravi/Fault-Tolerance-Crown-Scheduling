@@ -575,7 +575,7 @@ class TwoStepsStrictOptimizer(Optimizer):
                             grb.quicksum(
                                 self.f_vars[u, i, kdash]
                                 for kdash in self.sets_K[u]
-                            ) <=
+                            ) ==
                             len(self.sets_K[u]) - 1,
                             name="constraint_select_same_dvfs_for_an_island_{0}_{1}".format(u, i),
                         )
