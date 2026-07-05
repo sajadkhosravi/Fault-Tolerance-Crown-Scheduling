@@ -22,6 +22,7 @@ class Node:
         self.powers = spec["powers"]
         self.execution_time_multipliers = spec["execution_time_multipliers"]
         self.frequencies = spec["frequencies"]
+        self.disabled_frequencies = spec["disabled_frequencies"]
         self.crown_layers = spec["crown_layers"]
         self.dvfs_islands = spec["dvfs_islands"]
 
@@ -201,3 +202,6 @@ class Node:
             for i in range(len(group_islands)):
                 group_islands[i] = sorted(list(set(group_islands[i]) - common))
         return group_islands
+
+    def remove_disabled_frequencies(self):
+        self.frequencies = list(set(self.frequencies) - set(self.disabled_frequencies))

@@ -50,11 +50,14 @@ class Runner:
             datefmt="%Y-%m-%d %H:%M:%S",
         )
 
-    def initialize_sys_arch(self, sys_arch):
+    def initialize_sys_arch(self, sys_arch, disabled_frequencies = False):
         self.init_sys_arch = sys_arch
         self.ecc.add_multiple_nodes(sys_arch["nodes"])
         self.ecc.add_multiple_links(sys_arch["links"])
         self.ecc.add_buddy_nodes(sys_arch.get("buddy_nodes", []))
+        if disabled_frequencies:
+            for node in self.ecc.nodes:
+                node.remove_disabled_frequencies()
 
     def reset_sys_arch(self):
         self.ecc.nodes = []
