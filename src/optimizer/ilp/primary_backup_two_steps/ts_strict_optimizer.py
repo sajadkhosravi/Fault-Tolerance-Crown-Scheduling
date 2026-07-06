@@ -92,6 +92,8 @@ class TwoStepsStrictOptimizer(Optimizer):
             self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE
     ):
 
+        if preserve_mapping_level == PreserveMappingLevel.DISABLED:
+            return
         failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
         x_val_df = last_round_results["mapping_df"]
         y_val_df = last_round_results["links_mapping_df"]

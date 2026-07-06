@@ -162,5 +162,5 @@ if __name__ == "__main__":
             run_config["sys_arch"]["env_type"],
             run_config["optimizer_configs"]["deadline"]
         )
-        runner.initialize_sys_arch(run_config["sys_arch"])
+        runner.initialize_sys_arch(run_config["sys_arch"], True)
         runner.run(run_config, preset_deadline=0.0)

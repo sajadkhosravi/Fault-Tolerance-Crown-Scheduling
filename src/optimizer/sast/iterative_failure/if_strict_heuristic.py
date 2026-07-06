@@ -12,6 +12,7 @@ class StrictSAST(Optimizer):
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
         super().__init__(task_graph, ecc)
         self.is_first_step = is_first_step
+        self.task_graph.backup = 0
         self.method_type = method_type
         self.workload_slack = [[] for _ in range(self.ecc.get_num_nodes())]
         self.outgoing_channel_slack = []
@@ -88,6 +89,8 @@ class StrictSAST(Optimizer):
     def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
         num_nodes = self.ecc.get_num_nodes()
         self.preserve_mapping_level = preserve_mapping_level
+        if preserve_mapping_level == PreserveMappingLevel.DISABLED:
+            return
 
         if "workload_slack" in last_round_results:
             for u in range(num_nodes):

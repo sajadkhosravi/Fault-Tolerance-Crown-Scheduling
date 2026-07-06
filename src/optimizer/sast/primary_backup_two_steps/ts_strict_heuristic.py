@@ -104,6 +104,8 @@ class TwoStepsStrictSAST(Optimizer):
     def pre_map_tasks(self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE):
         num_nodes = self.ecc.get_num_nodes()
         self.preserve_mapping_level = preserve_mapping_level
+        if preserve_mapping_level == PreserveMappingLevel.DISABLED:
+            return
 
         if "workload_slack" in last_round_results:
             for u in range(num_nodes):

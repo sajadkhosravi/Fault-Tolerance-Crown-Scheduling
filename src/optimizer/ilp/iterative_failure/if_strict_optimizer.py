@@ -15,6 +15,7 @@ class StrictOptimizer(Optimizer):
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.ITERATIVE_FAILURE):
         super().__init__(task_graph, ecc)
         self.method_type = method_type
+        self.task_graph.backup = 0
         self.replicas = self.task_graph.backup + 1
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
@@ -87,6 +88,9 @@ class StrictOptimizer(Optimizer):
     def pre_map_tasks(
         self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE
     ):
+
+        if preserve_mapping_level == PreserveMappingLevel.DISABLED:
+            return
 
         failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
         x_val_df = last_round_results["mapping_df"]
@@ -488,7 +492,7 @@ class StrictOptimizer(Optimizer):
                             grb.quicksum(
                                 self.f_vars[u, i, kdash]
                                 for kdash in self.sets_K[u]
-                            ) == #TODO: Need to check =
+                            ) ==
                             len(self.sets_K[u]) - 1,
                             name="constraint_select_same_dvfs_for_an_island_{0}_{1}".format(u, i),
                         )
