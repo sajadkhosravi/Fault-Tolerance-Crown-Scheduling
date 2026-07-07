@@ -172,7 +172,7 @@ class StrictECC:
         # Communication energy is in J
         return comm_duration * power
 
-    def get_connected_nodes(self, n_id_list):
+    def get_connected_dest_nodes(self, n_id_list):
         connected_nodes = [[], [], []]
         connected_nodes_dict = {}
 
@@ -184,6 +184,27 @@ class StrictECC:
             if u in n_id_list:
                 if self.nodes[u].layer_idx <= self.nodes[v].layer_idx:
                     connected_nodes_dict[u].add(v)
+
+        common_nodes = set.intersection(*connected_nodes_dict.values()) if connected_nodes_dict else set()
+
+        common_nodes_arr = list(common_nodes)
+        for n in common_nodes_arr:
+            connected_nodes[self.nodes[n].layer_idx].append(n)
+
+        return connected_nodes
+
+    def get_connected_src_nodes(self, n_id_list):
+        connected_nodes = [[], [], []]
+        connected_nodes_dict = {}
+
+        for n_id in n_id_list:
+            connected_nodes_dict[n_id] = set()
+            connected_nodes_dict[n_id].add(n_id)
+
+        for u, v in self.network_links:
+            if v in n_id_list:
+                if self.nodes[u].layer_idx <= self.nodes[v].layer_idx:
+                    connected_nodes_dict[v].add(u)
 
         common_nodes = set.intersection(*connected_nodes_dict.values()) if connected_nodes_dict else set()
 

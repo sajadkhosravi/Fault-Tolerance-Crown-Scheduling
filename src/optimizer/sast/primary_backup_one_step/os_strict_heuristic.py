@@ -294,7 +294,7 @@ class OneStepStrictSAST(Optimizer):
                     predecessors_mapped_nodes = predecessors_mapping_info["node"].tolist()
                     predecessors_mapped_tasks = predecessors_mapping_info["task"].tolist()
 
-                    mapping_candidate_nodes = self.ecc.get_connected_nodes(predecessors_mapped_nodes)
+                    mapping_candidate_nodes = self.ecc.get_connected_dest_nodes(predecessors_mapped_nodes)
                     feasible_candidates = self.remove_infeasible_candidates(current_task_id, mapping_candidate_nodes,
                                                                             mapped_replicas_nodes,
                                                                             predecessors_mapped_nodes,

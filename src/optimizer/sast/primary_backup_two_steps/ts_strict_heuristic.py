@@ -43,6 +43,10 @@ class TwoStepsStrictSAST(Optimizer):
         return self.task_mapping.loc[self.task_mapping["task"].isin(predecessors) & (
             self.task_mapping["replica"] == 0 if only_primary else True)]
 
+    def get_successor_tasks_mapping_info(self, t_id):
+        successors = self.task_graph.get_successor_tasks(t_id)
+        return self.task_mapping.loc[self.task_mapping["task"].isin(successors)]
+
     def is_ready_to_map(self, t_id, predecessors_mapping_info):
         predecessors = self.task_graph.get_predecessor_tasks(t_id)
         return len(predecessors) == len(predecessors_mapping_info)
@@ -319,7 +323,7 @@ class TwoStepsStrictSAST(Optimizer):
 
         return True
 
-    def remove_infeasible_candidates(self, t_id, mapping_candidates, replicas_nodes, pred_nodes, pred_tasks):
+    def remove_infeasible_candidates(self, t_id, mapping_candidates, replicas_nodes, pred_nodes, pred_tasks, succ_nodes, succ_tasks):
         feasible_candidates = []
         successor_tasks = self.task_graph.get_successor_tasks(t_id)
         sink_successors = [t for t in successor_tasks if t in self.task_graph.sink_tasks]
@@ -343,6 +347,18 @@ class TwoStepsStrictSAST(Optimizer):
                                                                      self.ecc.nodes[pred_nodes[i]].layer_idx) < \
                             self.task_graph.edges[(pred_tasks[i], t_id)].weight:
                         break
+
+                for i in range(len(succ_nodes)):
+                    if candidate == succ_nodes[i]:
+                        continue
+                    if self.get_node_available_outgoing_links_volume(candidate,
+                                                                     self.ecc.nodes[succ_nodes[i]].layer_idx) < \
+                            self.task_graph.edges[(t_id, succ_tasks[i])].weight:
+                        break
+                    if self.get_node_available_incoming_links_volume(succ_nodes[i], candidate_layer_idx) < \
+                        self.task_graph.edges[(t_id, succ_tasks[i])].weight:
+                        break
+
                 if candidate in replicas_nodes:
                     continue
 
@@ -361,17 +377,31 @@ class TwoStepsStrictSAST(Optimizer):
             are_all_replicas_mapped = False
             while not are_all_replicas_mapped:
                 if not self.is_mapped(current_task_id):
+                    successor_mapped_nodes = pd.DataFrame()
+                    successor_mapped_tasks = pd.DataFrame()
                     mapped_replicas_info = self.task_mapping[self.task_mapping["task"] == current_task_id]
                     mapped_replicas_nodes = mapped_replicas_info["node"].tolist()
                     predecessors_mapping_info = self.get_predecessor_tasks_mapping_info(current_task_id)
                     predecessors_mapped_nodes = predecessors_mapping_info["node"].tolist()
                     predecessors_mapped_tasks = predecessors_mapping_info["task"].tolist()
 
-                    mapping_candidate_nodes = self.ecc.get_connected_nodes(predecessors_mapped_nodes)
+                    mapping_candidate_nodes = self.ecc.get_connected_dest_nodes(predecessors_mapped_nodes)
+                    if not self.is_first_step and self.preserve_mapping_level != PreserveMappingLevel.DISABLED:
+                        successors_mapping_info = self.get_successor_tasks_mapping_info(current_task_id)
+                        if len(successors_mapping_info) > 0:
+                            successor_mapped_nodes = successors_mapping_info["node"].tolist()
+                            successor_mapped_tasks = successors_mapping_info["task"].tolist()
+                            mapping_candidate_nodes_based_on_successors = self.ecc.get_connected_src_nodes(successor_mapped_nodes)
+                            for i in range(len(mapping_candidate_nodes_based_on_successors)):
+                                succ_set = set(mapping_candidate_nodes_based_on_successors[i])
+                                mapping_candidate_nodes[i] = [x for x in mapping_candidate_nodes[i] if x in succ_set]
+
                     feasible_candidates = self.remove_infeasible_candidates(current_task_id, mapping_candidate_nodes,
                                                                             mapped_replicas_nodes,
                                                                             predecessors_mapped_nodes,
-                                                                            predecessors_mapped_tasks)
+                                                                            predecessors_mapped_tasks,
+                                                                            successor_mapped_nodes,
+                                                                            successor_mapped_tasks)
                     mapping_candidate_nodes = self.get_sorted_mapping_candidate_by_energy_and_workload(feasible_candidates,
                                                                                                        predecessors_mapped_nodes,
                                                                                                        predecessors_mapped_tasks,
