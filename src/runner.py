@@ -136,7 +136,7 @@ class Runner:
         }
         return optimizers[self.env][method][method_type]
 
-    def run(self, run_conf, preset_deadline=0.0):
+    def run(self, run_conf, preset_deadline=0.0, large_constant = 1000):
         run_config = self.extract_run_config(run_conf)
         steps = run_config["steps"] if "steps" in run_config else []
         method = run_config["method"]
@@ -165,7 +165,7 @@ class Runner:
             result_path = path.join(result_path, run_conf["steps"][step]["name"])
 
             optimizer = self.get_optimizer(method, method_type)(
-                self.task_graph, self.ecc, self.opt_timeout, result_path, step == 0, Method(method_type)
+                self.task_graph, self.ecc, self.opt_timeout, result_path, step == 0, Method(method_type), large_constant
             )
 
             deadline = optimizer.set_deadline(
@@ -183,7 +183,8 @@ class Runner:
             logging.info(f"Preserving mapping level: {preserve_mapping_level.value}")
 
             optimizer.initialize_variables()
-            optimizer.pre_map_tasks(fault_free_results, preserve_mapping_level)
+            if preserve_mapping_level != PreserveMappingLevel.DISABLED:
+                optimizer.pre_map_tasks(fault_free_results, preserve_mapping_level)
             opt_info = optimizer.optimize()
 
             opt_result = optimizer.get_results(opt_info["status"], opt_info["opt_time"], method, method_type, preserve_mapping_level.value)

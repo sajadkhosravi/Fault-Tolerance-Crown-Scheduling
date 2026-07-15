@@ -10,7 +10,7 @@ import time
 
 class OneStepStrictSAST(Optimizer):
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True,
-                 method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
+                 method_type=Method.PRIMARY_BACKUP_TWO_STEPS, large_constant = 1000):
         super().__init__(task_graph, ecc)
         self.is_first_step = is_first_step
         self.method_type = method_type

@@ -14,10 +14,15 @@ import os
 class TwoStepsStrictOptimizer(Optimizer):
 
     def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True,
-                 method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
+                 method_type=Method.PRIMARY_BACKUP_TWO_STEPS, large_constant = 1000):
         super().__init__(task_graph, ecc)
         self.is_first_step = is_first_step
         self.method_type = method_type
+        self.large_constant = large_constant
+        if self.is_first_step:
+            self.replicas = 1
+        else:
+            self.replicas = self.task_graph.backup + 1
         # ---------------- Load Optimizer -----------------
         self.opt_model = grb.Model(name="MIP Model")
         self.opt_model.setParam("TimeLimit", timeout)
@@ -33,10 +38,6 @@ class TwoStepsStrictOptimizer(Optimizer):
         self.set_U = range(0, num_nodes)
         self.sets_I = [range(1, node.num_core_groups + 1) for node in self.ecc.nodes]
         self.set_J = range(0, self.task_graph.num_tasks)
-        if self.is_first_step:
-            self.replicas = 1
-        else:
-            self.replicas = self.task_graph.backup + 1
         self.set_R = [self.replicas for _ in range(0, self.task_graph.num_tasks)]
         self.sets_K = [range(0, len(node.frequencies)) for node in self.ecc.nodes]
         self.sets_M = [range(1, node.cores + 1) for node in self.ecc.nodes]
@@ -91,9 +92,6 @@ class TwoStepsStrictOptimizer(Optimizer):
     def pre_map_tasks(
             self, last_round_results, preserve_mapping_level=PreserveMappingLevel.NODE
     ):
-
-        if preserve_mapping_level == PreserveMappingLevel.DISABLED:
-            return
         failed_nodes = self.ecc.get_nodes_by_status(NodeStatus.FAILED)
         x_val_df = last_round_results["mapping_df"]
         y_val_df = last_round_results["links_mapping_df"]
@@ -125,6 +123,22 @@ class TwoStepsStrictOptimizer(Optimizer):
                             int(row["task"]), int(row["replica"]), int(row["node"])
                         ),
                     )
+                    for u in self.set_U:
+                        if u == int(row["node"]):
+                            continue
+                        for i in self.sets_I[u]:
+                            for k in self.sets_K[u]:
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    u, i, k
+                                ].setAttr(grb.GRB.Attr.LB, 0.0)
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    u, i, k
+                                ].setAttr(grb.GRB.Attr.UB, 0.0)
+
                 elif preserve_mapping_level == PreserveMappingLevel.CORE:
                     self.opt_model.addConstr(
                         grb.quicksum(
@@ -145,6 +159,21 @@ class TwoStepsStrictOptimizer(Optimizer):
                             int(row["group"]),
                         ),
                     )
+                    for u in self.set_U:
+                        for i in self.sets_I[u]:
+                            if u == int(row["node"]) and i == int(row["group"]):
+                                continue
+                            for k in self.sets_K[u]:
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    u, i, k
+                                ].setAttr(grb.GRB.Attr.LB, 0.0)
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    u, i, k
+                                ].setAttr(grb.GRB.Attr.UB, 0.0)
                 elif preserve_mapping_level == PreserveMappingLevel.DVFS:
                     self.x_vars[
                         int(row["task"]),
@@ -160,6 +189,21 @@ class TwoStepsStrictOptimizer(Optimizer):
                         int(row["group"]),
                         int(row["frequency"]),
                     ].setAttr(grb.GRB.Attr.UB, 1.0)
+                    for u in self.set_U:
+                        for i in self.sets_I[u]:
+                            for k in self.sets_K[u]:
+                                if u == int(row["node"]) and i == int(row["group"]) and k == int(row["frequency"]):
+                                    continue
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    u, i, k
+                                ].setAttr(grb.GRB.Attr.LB, 0.0)
+                                self.x_vars[
+                                    int(row["task"]),
+                                    int(row["replica"]),
+                                    u, i, k
+                                ].setAttr(grb.GRB.Attr.UB, 0.0)
 
         for y_val_df_row in y_val_df.iterrows():
             row = y_val_df_row[1]
@@ -604,7 +648,7 @@ class TwoStepsStrictOptimizer(Optimizer):
         )
 
         objective += grb.quicksum(
-            self.y_vars[u, v, s, r, d, rdash] * 1000
+            self.y_vars[u, v, s, r, d, rdash] * self.large_constant
             for u in self.set_U
             for v in self.set_U
             for s, d in self.task_graph.edges

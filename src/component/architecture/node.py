@@ -81,7 +81,7 @@ class Node:
             return 10**6
         procs_alloc = self.get_group_width(group)
         time = self.custom_run_time_data[(task_type, procs_alloc, freq_lvl)]
-        return time / 1000
+        return time
 
     def get_task_energy(self, group, workload, max_width, task_type, freq_lvl):
         if "md_" in task_type:

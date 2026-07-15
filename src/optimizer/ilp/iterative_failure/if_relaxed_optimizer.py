@@ -6,8 +6,8 @@ import gurobipy as grb
 
 class RelaxedOptimizer(StrictOptimizer):
 
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.ITERATIVE_FAILURE):
-        super().__init__(task_graph, ecc, timeout, result_path, is_first_step, method_type)
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.ITERATIVE_FAILURE, large_constant = 1000):
+        super().__init__(task_graph, ecc, timeout, result_path, is_first_step, method_type, large_constant)
 
     def set_network_constraints(self):
         # Constraint: force y_{u,v,r,s} to 1 if task graph edge (r,s) is mapped to network link (u,v)

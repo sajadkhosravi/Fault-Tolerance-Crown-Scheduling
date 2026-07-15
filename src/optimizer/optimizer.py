@@ -34,15 +34,12 @@ class Optimizer:
         pass
 
     def set_deadline(self, coeff, symmetric_level=1, preset_deadline=0.0):
-        cloud_custom_run_time_data = pd.read_csv("data/configs/motion_detection/task_runtimes_CLOUD.csv")
-        device_custom_run_time_data = pd.read_csv("data/configs/motion_detection/task_runtimes_DEVICE.csv")
         if preset_deadline != 0:
             # Keep deadline same as other rounds.
             self.deadline = preset_deadline
             return self.deadline
 
         # STEP1: Calculate required time for running all tasks on all devices in device layer.
-        device_cores = self.ecc.nodes_spec["DEVICE"]["cores"]
         cloud_cores = self.ecc.nodes_spec["CLOUD"]["cores"]
         total_workload = self.task_graph.get_total_workload()
 
@@ -57,7 +54,12 @@ class Optimizer:
                     upper_bound += device.get_custom_task_runtime(4, task.type, 0)
                 else:
                     lower_bound += cloud.get_custom_task_runtime(1, task.type, len(self.ecc.nodes_spec["CLOUD"]["frequencies"]) - 1)
+                    upper_bound += device.get_custom_task_runtime(4, task.type, 0)
+                if task.type == "md_write":
+                    lower_bound += cloud.get_custom_task_runtime(1, task.type, len(self.ecc.nodes_spec["CLOUD"]["frequencies"]) - 1)
                     upper_bound += cloud.get_custom_task_runtime(10, task.type, 0)
+            # self.deadline = 1/30
+            # return self.deadline
 
         else:
             lower_bound = total_workload / \

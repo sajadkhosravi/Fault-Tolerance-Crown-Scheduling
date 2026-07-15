@@ -4,8 +4,8 @@ from src.optimizer.optimizer_enums import Method
 CLOUD_ID = 0
 
 class OneStepRelaxedSAST(OneStepStrictSAST):
-    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_TWO_STEPS):
-        super().__init__(task_graph, ecc, timeout, result_path, is_first_step, method_type)
+    def __init__(self, task_graph, ecc, timeout, result_path, is_first_step=True, method_type=Method.PRIMARY_BACKUP_TWO_STEPS, large_constant = 1000):
+        super().__init__(task_graph, ecc, timeout, result_path, is_first_step, method_type, large_constant)
 
 
     def is_assignable(self, node, core_group, task, predecessors_info, required_time, outgoing_channel_slack,

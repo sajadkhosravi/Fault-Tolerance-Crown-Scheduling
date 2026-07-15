@@ -95,7 +95,7 @@ if __name__ == "__main__":
     runner = Runner(
         CONFIG,
         run_config["sys_arch"]["env_type"],
-        run_config["optimizer_configs"]["deadline"]
+        run_config["optimizer_configs"]["deadline"],
     )
     runner.initialize_sys_arch(run_config["sys_arch"], True)
-    runner.run(run_config, preset_deadline=0.0)
+    runner.run(run_config, preset_deadline=0.0, large_constant=1000) # Choosing smaller constant value because of having smaller workload values.
