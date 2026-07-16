@@ -194,7 +194,7 @@ class Runner:
             logging.info(
                 f'Optimizer: {self.env}_{method}_{method_type} Status: {opt_info["status"].value}'
             )
-            if step == 0 and (opt_info["status"] == OPT_STATUS.INFEASIBLE or opt_info["status"] == OPT_STATUS.TIMEOUT):
+            if step == 0 and (opt_info["status"] == OPT_STATUS.INFEASIBLE):# or opt_info["status"] == OPT_STATUS.TIMEOUT):
                 logging.warning(
                     f"Optimization is infeasible at step {step} with deadline {deadline:.2f} seconds. Stopping further steps."
                 )

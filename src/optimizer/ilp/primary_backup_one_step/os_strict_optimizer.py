@@ -576,7 +576,7 @@ class OneStepStrictOptimizer(Optimizer):
                     time_df = pd.DataFrame(
                         {
                             "time": [opt_time],
-                            "status": [OPT_STATUS.TIMEOUT.value],
+                            "status": [OPT_STATUS.INFEASIBLE.value],
                             "objective_value": [0.0],
                             "deadline": [self.deadline],
                             "method": [method],
@@ -585,7 +585,7 @@ class OneStepStrictOptimizer(Optimizer):
                         }
                     )
                     return {
-                        "status": OPT_STATUS.TIMEOUT,
+                        "status": OPT_STATUS.INFEASIBLE,
                         "opt_time_df": time_df,
                         "deadline": [self.deadline],
                         "method": [method],
