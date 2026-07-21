@@ -66,6 +66,15 @@ class StrictOptimizer(Optimizer):
             for rdash in range(self.set_R[d])
         }
 
+        # for u in self.set_U:
+        #     for v in self.set_U:
+        #         if not (u, v) in self.ecc.network_links and u != v:
+        #             for s, d in self.task_graph.edges:
+        #                 for r in range(self.set_R[s]):
+        #                     for rdash in range(self.set_R[d]):
+        #                         self.y_vars[(u, v, s, r, d, rdash)].setAttr(grb.GRB.Attr.LB, 0.0)
+        #                         self.y_vars[(u, v, s, r, d, rdash)].setAttr(grb.GRB.Attr.UB, 0.0)
+
         # z_u = 1 iff node u must be active, i.e. if at least one task is mapped to node u
         self.z_vars = {
             (u): self.opt_model.addVar(vtype=grb.GRB.BINARY, name="z_{0}".format(u))
@@ -545,7 +554,8 @@ class StrictOptimizer(Optimizer):
     def get_objective_function(self):
         # Objective function: energy
         objective = grb.quicksum(
-            self.ecc.nodes[u].get_base_power() * self.z_vars[u] * self.deadline for u in self.set_U
+            self.ecc.nodes[u].get_base_power() * self.z_vars[u] * self.deadline
+            for u in self.set_U
         )
         objective += grb.quicksum(
             self.ecc.nodes[u].get_task_energy(

@@ -78,7 +78,7 @@ class Node:
 
     def get_custom_task_runtime(self, group, task_type, freq_lvl):
         if task_type == "md_camera" and self.layer != "DEVICE":
-            return 10**6
+            return 10**8
         procs_alloc = self.get_group_width(group)
         time = self.custom_run_time_data[(task_type, procs_alloc, freq_lvl)]
         return time
@@ -91,7 +91,7 @@ class Node:
 
     def get_custom_task_energy(self, group, task_type, freq_lvl):
         if task_type == "md_camera" and self.layer != "DEVICE":
-            return 10**6
+            return 10**8
         power_per_core = self.custom_energy_data[(task_type, freq_lvl)]
         return power_per_core * self.get_group_width(group)
 
@@ -205,3 +205,10 @@ class Node:
 
     def remove_disabled_frequencies(self):
         self.frequencies = list(set(self.frequencies) - set(self.disabled_frequencies))
+
+    def get_highest_frequency_idx(self):
+        return len(self.frequencies) - 1
+
+    def get_lowest_frequency_idx(self):
+        return 0
+

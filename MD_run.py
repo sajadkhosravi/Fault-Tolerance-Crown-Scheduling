@@ -98,4 +98,4 @@ if __name__ == "__main__":
         run_config["optimizer_configs"]["deadline"],
     )
     runner.initialize_sys_arch(run_config["sys_arch"], True)
-    runner.run(run_config, preset_deadline=0.0, large_constant=1000) # Choosing smaller constant value because of having smaller workload values.
+    runner.run(run_config, preset_deadline=0.0, large_constant=100) # Choosing smaller constant value because of having smaller workload values.

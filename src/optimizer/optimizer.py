@@ -50,14 +50,17 @@ class Optimizer:
             cloud = self.ecc.nodes[self.ecc.get_node_ids_by_layer("CLOUD")[0]]
             for task in self.task_graph.tasks:
                 if task.type == "md_camera":
-                    lower_bound += device.get_custom_task_runtime(1, task.type, len(self.ecc.nodes_spec["DEVICE"]["frequencies"]) - 1)
-                    upper_bound += device.get_custom_task_runtime(4, task.type, 0)
+                    low_value = device.get_custom_task_runtime(1, task.type, device.get_highest_frequency_idx())
+                    up_value = device.get_custom_task_runtime(4, task.type, device.get_lowest_frequency_idx())
+                elif task.type == "md_write":
+                    low_value = cloud.get_custom_task_runtime(1, task.type, cloud.get_highest_frequency_idx())
+                    up_value = cloud.get_custom_task_runtime(10, task.type, cloud.get_lowest_frequency_idx())
                 else:
-                    lower_bound += cloud.get_custom_task_runtime(1, task.type, len(self.ecc.nodes_spec["CLOUD"]["frequencies"]) - 1)
-                    upper_bound += device.get_custom_task_runtime(4, task.type, 0)
-                if task.type == "md_write":
-                    lower_bound += cloud.get_custom_task_runtime(1, task.type, len(self.ecc.nodes_spec["CLOUD"]["frequencies"]) - 1)
-                    upper_bound += cloud.get_custom_task_runtime(10, task.type, 0)
+                    low_value = cloud.get_custom_task_runtime(1, task.type, cloud.get_highest_frequency_idx())
+                    up_value = device.get_custom_task_runtime(4, task.type, device.get_lowest_frequency_idx())
+                lower_bound += low_value
+                upper_bound += up_value
+
             # self.deadline = 1/30
             # return self.deadline
 
